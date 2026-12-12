@@ -43,6 +43,11 @@ The top card is where you log time.
 
 The **Activity** heatmap has one square per day for the last 26 weeks, like a contribution calendar. It uses the same dark red, red, yellow, green and dark green palette as Productivity Dashboard. Color shows progress toward **that date’s goal**, not today’s. Hover, focus, or tap for the exact date, time studied, goal, and percentage achieved. Click or tap to list that day’s sessions and, if needed, use **Edit selected day’s goal** to set or correct only that date. Older days from before 1.6.0 don’t have a known goal until you enter one; their logged hours are kept and shown as unscored. Days with no study are neutral; studied days with no goal are striped. Today has an outline.
 
+Use the **gear** in Activity to edit all five percentage bands and colors in one dialog. Enter the starting percentage for each band (the first begins at zero), pick a color or paste a hex code, then **Save**. **Reset to defaults** restores the original palette and the 25%, 50%, 75%, and 100% cutoffs when saved. The legend updates immediately. Colors apply to this dashboard’s past and present dates, but their recorded goals and study sessions don’t change.
+
+The **This week** and **This month** overview tiles show how many distinct days have study time and the average per logged day. For example, 6 hours across 3 logged days is 2 hours per logged day; days without study time aren’t included in the average.
+
+
 ### Review, edit and fix any session
 
 ![Session list grouped by day with subject chips, edited badges and edit and delete buttons](docs/shot-sessions.png)

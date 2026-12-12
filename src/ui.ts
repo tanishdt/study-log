@@ -1,3 +1,4 @@
+import { bandLabel } from "./heatmap";
 import { applyDashboardWidth, watchDashboardWidth } from "./pane-width";
 import { MarkdownRenderChild, setIcon } from "obsidian";
 import type StudyDashboardPlugin from "./main";
@@ -13,6 +14,7 @@ import {
 	dailyGoalProgress,
 	labelColor,
 	lastNDays,
+	loggedDayStats,
 	monthToDate,
 	pctChange,
 	sessionMs,
@@ -24,7 +26,7 @@ import {
 	weekToDate,
 } from "./stats";
 import { moveSection, moveTo, setSpan, toggleHidden } from "./logic";
-import { ConfirmModal, DataModal, EditSessionModal, PromptModal, StudyGoalModal, SubjectsModal } from "./modals";
+import { ConfirmModal, DataModal, EditSessionModal, HeatmapModal, PromptModal, StudyGoalModal, SubjectsModal } from "./modals";
 
 type Range = "today" | "yesterday" | "week" | "month" | "all";
 type GraphDays = 7 | 14 | 30;
@@ -32,12 +34,6 @@ type GraphDays = 7 | 14 | 30;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const SESSIONS_SHOWN = 10;
 const HEATMAP_WEEKS = 26;
-const HEAT_LEGEND = [
-	["None", "No study time"], ["<25%", "Less than 25%"], ["25–49%", "25% to under 50%"],
-	["50–74%", "50% to under 75%"], ["75–99%", "75% to under 100%"],
-	["100%+", "Goal reached (100% or more)"],
-] as const;
-
 const SECTION_NAMES: Record<Section, string> = {
 	timer: "Timer",
 	stats: "Overview",
@@ -680,6 +676,10 @@ export class DashboardBlock extends MarkdownRenderChild {
 		const { current, best } = streaks(totals, now, streakMin * 60000);
 		const weekStart = startOfWeek(now, settings.weekStart);
 
+		const periodDetail = (from: Date): string => {
+			const { days, averageMs } = loggedDayStats(totals, from, now);
+			return `${days} day${days === 1 ? "" : "s"} logged · Avg ${averageMs === null ? "—" : formatDuration(averageMs) + "/logged day"}`;
+		};
 		const grid = el.createDiv("sd-tiles");
 		this.tile(grid, {
 			label: "Today",
@@ -696,6 +696,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 			color: "purple",
 			delta: pctChange(week.cur, week.prev),
 			deltaLabel: "vs last week",
+			periodDetail: periodDetail(weekStart),
 		});
 		this.tile(grid, {
 			label: "This month",
@@ -705,6 +706,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 			color: "teal",
 			delta: pctChange(month.cur, month.prev),
 			deltaLabel: "vs last month",
+			periodDetail: periodDetail(new Date(now.getFullYear(), now.getMonth(), 1)),
 		});
 		this.tile(grid, {
 			label: "Streak",
@@ -736,6 +738,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 			color: string;
 			delta?: number | null;
 			deltaLabel?: string;
+			periodDetail?: string;
 			hot?: boolean;
 			editLabel?: string;
 			onEdit?: () => void;
@@ -766,6 +769,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 		} else {
 			sub.setText(o.sub);
 		}
+		if (o.periodDetail) t.createDiv({ cls: "sd-tile-sub sd-period-detail", text: o.periodDetail });
 	}
 
 	// ----- stacked-by-subject bar graph with goal line; click a bar to filter sessions -----
@@ -965,13 +969,20 @@ export class DashboardBlock extends MarkdownRenderChild {
 		for (const [k, v] of totals) if (v > 0 && k >= dayKey(first) && k <= todayKey) active++;
 		const box = head.createDiv();
 		box.createDiv({ cls: "sd-card-title", text: "Activity" });
+		const gear = head.createEl("button", {
+			cls: "sd-icon-btn sd-heat-gear",
+			attr: { type: "button", title: "Heatmap settings", "aria-label": "Heatmap settings" },
+		});
+		setIcon(gear, "settings");
+		gear.addEventListener("click", () => new HeatmapModal(this.plugin, this.dashId, () => this.containerEl.querySelector<HTMLButtonElement>(".sd-heat-gear")?.focus()).open());
+		const bands = this.plugin.getHeatmapBands(this.dashId);
 		box.createDiv({ cls: "sd-muted", text: `${active} active day${active === 1 ? "" : "s"} in the last ${HEATMAP_WEEKS} weeks` });
 
 		box.createDiv({ cls: "sd-muted", text: "Colors show progress toward each day’s own goal." });
 		const describe = (key: string) => {
 			const minutes = this.plugin.goalMinutes(this.dashId, key);
 			const ms = totals.get(key) ?? 0;
-			const { level, percent } = dailyGoalProgress(ms, minutes);
+			const { level, percent } = dailyGoalProgress(ms, minutes, bands);
 			const date = dateFromKey(key).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 			const goal = minutes === null ? "Goal not recorded" : minutes === 0 ? "Goal off" : `Goal: ${goalLabel(minutes)}`;
 			const label = `${date} · Studied: ${formatDuration(ms)} · ${goal} · Achieved: ${percent === null ? "—" : `${percent}%`}`;
@@ -1005,6 +1016,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 						tabindex: key === todayKey ? "0" : "-1",
 					},
 				});
+				if (level > 0) cell.style.setProperty("--sd-cell-color", bands[level - 1].color);
 				const index = cells.push(cell) - 1;
 				cell.addEventListener("mouseenter", () => caption.setText(label));
 				cell.addEventListener("focus", () => {
@@ -1038,10 +1050,17 @@ export class DashboardBlock extends MarkdownRenderChild {
 		});
 
 		const legend = card.createDiv({ cls: "sd-heat-legend", attr: { "aria-label": "Study activity color key" } });
-		HEAT_LEGEND.forEach(([short, full], i) => {
-			const item = legend.createSpan({ cls: "sd-heat-key", attr: { title: full } });
-			item.createSpan({ cls: "sd-cell lv-" + i, attr: { "aria-hidden": "true" } });
-			item.createSpan({ text: short });
+		const keyItem = (text: string, title: string, level: number) => {
+			const item = legend.createSpan({ cls: "sd-heat-key", attr: { title } });
+			const swatch = item.createSpan({ cls: "sd-cell lv-" + level, attr: { "aria-hidden": "true" } });
+			if (level > 0) swatch.style.setProperty("--sd-cell-color", bands[level - 1].color);
+			item.createSpan({ text });
+		};
+		keyItem("None", "No study time", 0);
+		bands.forEach((band, index) => {
+			const next = bands[index + 1]?.minPercent;
+			keyItem(bandLabel(band.minPercent, next), next === undefined ? `${band.minPercent}% or more`
+				: `${band.minPercent}% to under ${next}%`, index + 1);
 		});
 		const unscored = legend.createSpan({ cls: "sd-heat-key", attr: { title: "Study time with no recorded target" } });
 		unscored.createSpan({ cls: "sd-cell lv-0 is-unscored", attr: { "aria-hidden": "true" } });

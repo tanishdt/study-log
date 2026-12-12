@@ -1164,3 +1164,26 @@ body.is-mobile .sd-tile-edit {
 .sd-combo-input {
 	padding-right: 32px;
 }
+
+/* Activity settings share Obsidian's theme and fit narrow mobile dialogs. */
+.sd-heat-gear { flex: none; }
+.sd-heat-settings { display: grid; gap: 8px; }
+.sd-heat-setting-row {
+	display: grid;
+	grid-template-columns: minmax(3rem, 1fr) minmax(4rem, 0.85fr) minmax(6.25rem, 1.15fr);
+	align-items: center;
+	gap: 6px;
+	padding: 6px 0;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+.sd-heat-setting-head { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.sd-heat-setting-range { font-size: var(--font-ui-small); overflow-wrap: anywhere; }
+.sd-heat-setting-row input { min-width: 0; width: 100%; padding-inline: 5px; }
+.sd-heat-setting-row input[readonly] { color: var(--text-muted); }
+.sd-heat-setting-color { display: flex; gap: 4px; align-items: center; min-width: 0; }
+.sd-heat-setting-color input[type="color"] { flex: 0 0 28px; padding: 0; }
+.sd-heat-setting-color input[type="text"] { font-family: var(--font-monospace); }
+.sd-heat-setting-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.sd-heat-setting-error { color: var(--text-error); font-size: var(--font-ui-small); }
+.sd-heat-setting-error:empty { display: none; }
+.sd-period-detail { margin-top: 3px; }

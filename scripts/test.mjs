@@ -451,4 +451,39 @@ test("goal hour inputs preserve stored minutes and support fractional hours", ()
 	}
 });
 
+const heatmap = await load("heatmap");
+test("heatmap uses the original defaults and validates custom cutoffs and colors", () => {
+	const bands = heatmap.heatBands();
+	assert.deepEqual(bands.map(b => b.minPercent), [0, 25, 50, 75, 100]);
+	bands[2] = { minPercent: 60, color: "#123ABC" };
+	assert.equal(heatmap.validHeatBands(bands), true);
+	assert.deepEqual(stats.dailyGoalProgress(3 * HOUR, 360, bands), { level: 2, percent: 50 });
+	assert.deepEqual(stats.dailyGoalProgress(3.6 * HOUR, 360, bands), { level: 3, percent: 60 });
+	assert.deepEqual(stats.dailyGoalProgress(3 * HOUR, null, bands), { level: 0, percent: null });
+	assert.equal(heatmap.bandLabel(25, 60), "25–59%");
+	assert.equal(heatmap.bandLabel(100), "100%+");
+	assert.equal(heatmap.heatBands()[2].minPercent, 50);
+	bands[2].minPercent = 25;
+	assert.equal(heatmap.validHeatBands(bands), false);
+	bands[2] = { minPercent: 60, color: "red" };
+	assert.equal(heatmap.validHeatBands(bands), false);
+	assert.deepEqual(heatmap.heatBands(bands), heatmap.heatBands());
+	assert.equal(heatmap.validHeatBands(Array(5)), false);
+});
+
+test("overview averages only distinct dates with time in the chosen period", () => {
+	const today = D(2026, 12, 9, 18);
+	const totals = stats.totalsByDay([
+		sess(D(2026, 11, 30, 9), D(2026, 11, 30, 10)),
+		sess(D(2026, 12, 1, 9), D(2026, 12, 1, 11)),
+		sess(D(2026, 12, 7, 9), D(2026, 12, 7, 10)),
+		sess(D(2026, 12, 7, 11), D(2026, 12, 7, 14)),
+		sess(D(2026, 12, 8, 9), D(2026, 12, 8, 9)),
+		sess(D(2026, 12, 10, 9), D(2026, 12, 10, 12)),
+	], today);
+	assert.deepEqual(stats.loggedDayStats(totals, stats.startOfWeek(today, 1), today), { days: 1, averageMs: 4 * HOUR });
+	assert.deepEqual(stats.loggedDayStats(totals, D(2026, 12, 1), today), { days: 2, averageMs: 3 * HOUR });
+	assert.deepEqual(stats.loggedDayStats(totals, D(2026, 12, 8), today), { days: 0, averageMs: null });
+});
+
 console.log(`\n${passed} passed`);

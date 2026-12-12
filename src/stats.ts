@@ -1,3 +1,4 @@
+import { DEFAULT_HEAT_BANDS, type HeatBand } from "./heatmap";
 import type { Session } from "./types";
 import { NO_SUBJECT } from "./types";
 
@@ -222,14 +223,24 @@ export function pctChange(cur: number, prev: number): number | null {
 }
 
 /** 0 = nothing, 1..5 = share of the daily goal reached. */
-export function heatLevel(ms: number, goalMs: number): 0 | 1 | 2 | 3 | 4 | 5 {
+export function heatLevel(ms: number, goalMs: number, bands: readonly Readonly<HeatBand>[] = DEFAULT_HEAT_BANDS): number {
 	if (ms <= 0) return 0;
-	const r = ms / Math.max(1, goalMs);
-	if (r < 0.25) return 1;
-	if (r < 0.5) return 2;
-	if (r < 0.75) return 3;
-	if (r < 1) return 4;
-	return 5;
+	for (let i = bands.length - 1; i > 0; i--) {
+		if (ms * 100 >= Math.max(1, goalMs) * bands[i].minPercent) return i + 1;
+	}
+	return 1;
+}
+
+/** Counts each local date once; blank and zero-duration dates do not dilute the average. */
+export function loggedDayStats(totals: Map<string, number>, from: Date, to: Date) {
+	const first = dayKey(from), last = dayKey(to);
+	let days = 0, sum = 0;
+	for (const [day, ms] of totals) {
+		if (day < first || day > last || ms <= 0) continue;
+		days++;
+		sum += ms;
+	}
+	return { days, averageMs: days ? sum / days : null };
 }
 
 /** The last recorded recurring goal in force on a local calendar day. */
@@ -260,11 +271,11 @@ export function goalForDay(
 	return isGoalMinutes(oneDay) ? oneDay : goalOnOrBefore(dashboard, key) ?? goalOnOrBefore(global, key);
 }
 
-export function dailyGoalProgress(ms: number, goalMinutes: number | null) {
+export function dailyGoalProgress(ms: number, goalMinutes: number | null, bands: readonly Readonly<HeatBand>[] = DEFAULT_HEAT_BANDS) {
 	if (!goalMinutes || goalMinutes < 0) return { level: 0, percent: null } as const;
 	const goalMs = goalMinutes * 60000;
 	// Truncate to a decimal so an unmet target does not display as 100%.
-	return { level: heatLevel(ms, goalMs), percent: Math.floor((ms / goalMs) * 1000) / 10 };
+	return { level: heatLevel(ms, goalMs, bands), percent: Math.floor((ms / goalMs) * 1000) / 10 };
 }
 
 /** Convert the hours editor to the whole minutes used in stored goals. */

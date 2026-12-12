@@ -1,3 +1,4 @@
+import { bandLabel, heatBands, validHeatBands } from "./heatmap";
 import { App, FuzzySuggestModal, Modal, Notice, Setting, TFile, setIcon } from "obsidian";
 import type StudyDashboardPlugin from "./main";
 import type { DashboardInfo, Session } from "./types";
@@ -45,6 +46,90 @@ export class PromptModal extends Modal {
 	onClose(): void {
 		this.contentEl.empty();
 	}
+}
+
+/** All bands, previews and actions live in this one dialog. */
+export class HeatmapModal extends Modal {
+	constructor(private plugin: StudyDashboardPlugin, private dashId: string, private returnFocus?: () => void) {
+		super(plugin.app);
+	}
+
+	onOpen(): void {
+		this.titleEl.setText("Heatmap settings");
+		const form = this.contentEl.createEl("form", { cls: "sd-heat-settings", attr: { novalidate: "" } });
+		form.createDiv({ cls: "sd-muted", text: "Set the minimum goal percentage and color for each band. These settings apply to this dashboard, including past heatmap colors. Study logs and goals stay the same." });
+		const headings = form.createDiv("sd-heat-setting-row sd-heat-setting-head");
+		for (const text of ["Range", "Starts at (%)", "Color"]) headings.createSpan({ text });
+		const rows = this.plugin.getHeatmapBands(this.dashId).map((band, i) => {
+			const row = form.createDiv("sd-heat-setting-row");
+			const range = row.createSpan("sd-heat-setting-range");
+			const percent = row.createEl("input", {
+				type: "number", attr: { min: "0", step: "1", inputmode: "numeric", "aria-label": `Band ${i + 1} starts at (%)` },
+			});
+			percent.readOnly = i === 0;
+			percent.value = String(band.minPercent);
+			const colorGroup = row.createDiv("sd-heat-setting-color");
+			const picker = colorGroup.createEl("input", { type: "color", attr: { "aria-label": `Pick color for band ${i + 1}` } });
+			picker.value = band.color;
+			const hex = colorGroup.createEl("input", { type: "text", attr: {
+				"aria-label": `Hex color for band ${i + 1}`, maxlength: "7", spellcheck: "false", autocapitalize: "off",
+			} });
+			hex.value = band.color;
+			return { range, percent, picker, hex };
+		});
+		const error = form.createDiv({ cls: "sd-heat-setting-error", attr: { role: "alert" } });
+		const read = () => rows.map(({ percent, hex }) => ({
+			minPercent: percent.value.trim() ? percent.valueAsNumber : NaN,
+			color: hex.value.trim(),
+		}));
+		const preview = () => {
+			const bands = read();
+			const valid = validHeatBands(bands);
+			rows.forEach(({ range }, i) => range.setText(valid ? bandLabel(bands[i].minPercent, bands[i + 1]?.minPercent) : `Band ${i + 1}`));
+			error.setText("");
+		};
+		rows.forEach(({ percent, picker, hex }) => {
+			percent.addEventListener("input", preview);
+			picker.addEventListener("input", () => { hex.value = picker.value; preview(); });
+			hex.addEventListener("input", () => { if (/^#[a-f0-9]{6}$/i.test(hex.value.trim())) picker.value = hex.value.trim(); preview(); });
+		});
+		preview();
+		const actions = form.createDiv("sd-heat-setting-actions");
+		const reset = actions.createEl("button", { type: "button", text: "Reset to defaults" });
+		reset.onclick = () => {
+			heatBands().forEach((band, i) => {
+				rows[i].percent.value = String(band.minPercent);
+				rows[i].hex.value = rows[i].picker.value = band.color;
+			});
+			preview();
+		};
+		const cancel = actions.createEl("button", { type: "button", text: "Cancel" });
+		cancel.onclick = () => this.close();
+		const save = actions.createEl("button", { type: "submit", cls: "mod-cta", text: "Save" });
+		form.addEventListener("submit", async (event) => {
+			event.preventDefault();
+			if (save.disabled) return;
+			const bands = read();
+			if (!validHeatBands(bands)) {
+				error.setText("Use increasing whole percentages and colors like #26b14f.");
+				return;
+			}
+			for (const control of Array.from(form.querySelectorAll("input, button"))) (control as HTMLInputElement | HTMLButtonElement).disabled = true;
+			try {
+				await this.plugin.setHeatmapBands(this.dashId, bands);
+				this.close();
+				this.contentEl.ownerDocument.defaultView?.requestAnimationFrame(() => {
+					const active = this.contentEl.ownerDocument.activeElement;
+					if (!active || active === this.contentEl.ownerDocument.body) this.returnFocus?.();
+				});
+			} catch {
+				error.setText("Could not save heatmap settings. Please try again.");
+				for (const control of Array.from(form.querySelectorAll("input, button"))) (control as HTMLInputElement | HTMLButtonElement).disabled = false;
+			}
+		});
+	}
+
+	onClose(): void { this.contentEl.empty(); }
 }
 
 type GoalMode = "choose" | "default" | "date";

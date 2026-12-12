@@ -1,3 +1,4 @@
+import { heatBands, validHeatBands, type HeatBand } from "./heatmap";
 import {
 	MarkdownPostProcessorContext,
 	MarkdownView,
@@ -299,6 +300,24 @@ export default class StudyDashboardPlugin extends Plugin {
 			this.settings.defaultGoalHistory[key] = minutes;
 		}
 		await this.saveSettings();
+		this.refresh();
+	}
+
+	getHeatmapBands(dashId: string): HeatBand[] {
+		return heatBands(this.getDashboard(dashId).heatmapBands);
+	}
+
+	async setHeatmapBands(dashId: string, bands: HeatBand[]): Promise<void> {
+		if (!validHeatBands(bands)) throw new Error("Invalid heatmap bands");
+		const dashboard = this.getDashboard(dashId);
+		const previous = dashboard.heatmapBands;
+		dashboard.heatmapBands = heatBands(bands);
+		try {
+			await this.saveSettings();
+		} catch (error) {
+			dashboard.heatmapBands = previous;
+			throw error;
+		}
 		this.refresh();
 	}
 
