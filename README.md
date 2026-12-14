@@ -14,6 +14,12 @@ For a concrete setup, see [how to track study hours by subject](https://tools.ta
 
 ---
 
+## Latest release
+
+[1.7.0](https://github.com/tanishdt/study-dashboard/releases/tag/1.7.0)
+
+Use the gear on **Activity** to customize the heatmap’s colors and goal percentages. Each past date keeps its recorded goal when you change today’s. **This week** and **This month** show logged days and the average study time per logged day. See [the heatmap walkthrough](#spot-your-consistency).
+
 ## A tour of the dashboard
 
 ### Start a session and see where you stand today
