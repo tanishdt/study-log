@@ -614,7 +614,34 @@
 	color: var(--text-on-accent);
 }
 
-/* ---------- subjects ---------- */
+/* ---------- study breakdown ---------- */
+.sd-breakdown-controls {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr));
+	gap: 8px;
+	margin: 0 0 12px;
+}
+.sd-breakdown-control {
+	display: grid;
+	min-width: 0;
+	gap: 4px;
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+.sd-breakdown-control select {
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+}
+.sd-breakdown-children {
+	border-inline-start: 2px solid var(--background-modifier-border);
+	margin: 0 0 8px 8px;
+	padding-inline-start: 12px;
+}
+.sd-breakdown-children .sd-subj-bar {
+	height: 4px;
+}
+
 .sd-subj {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;
@@ -622,10 +649,12 @@
 	padding: 6px 8px;
 	margin: 0 -8px 2px;
 	border-radius: var(--radius-s, 6px);
+}
+.sd-subj-clickable {
 	cursor: pointer;
 }
-.sd-subj:hover,
-.sd-subj:focus-visible {
+.sd-subj-clickable:hover,
+.sd-subj-clickable:focus-visible {
 	background: var(--background-modifier-hover);
 	outline: none;
 }

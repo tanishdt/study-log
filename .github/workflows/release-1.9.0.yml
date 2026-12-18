@@ -1,0 +1,37 @@
+name: Publish Study Dashboard 1.9.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.9.0.yml']
+permissions:
+  contents: write
+concurrency: study-dashboard-release-1.9.0
+jobs:
+  release:
+    if: github.repository == 'tanishdt/study-dashboard' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Test and build the plugin
+        run: |
+          node -e 'const m=require("./manifest.json"); if(m.id!=="study-dashboard" || m.version!=="1.9.0") process.exit(1)'
+          npm ci
+          npm test
+          node scripts/test-pane-width.cjs
+          npm run build
+          test -s main.js && test -s styles.css
+          sha256sum -c <<'SUM'
+          fb25b4c60b4f1861110b511d0d1eea5670da670a497a052dbaec99a5bcc4402c  main.js
+          427e60eb717db181e0571e5f5d3fa48b46ac809aa052ba027a74892750ea174d  manifest.json
+          0681b3f733409588fbc1127fbd264b61f5e7f32194365e8e7c6281ea7869a203  styles.css
+          SUM
+      - name: Publish the BRAT-ready release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view 1.9.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          gh release create 1.9.0 main.js manifest.json styles.css --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Study Dashboard 1.9.0" --latest --notes "Study breakdown now offers Subject, Activity, and Subject + activity views. Filter by either field or both, and switch between Today, Yesterday, Week, Month, and All. Older sessions still count under No activity. Update through BRAT."

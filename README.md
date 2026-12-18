@@ -1,6 +1,6 @@
 # Study Dashboard for Obsidian
 
-**A study-time tracker that lives inside your Obsidian vault.** Press play when you start studying, press stop when you finish. Study Dashboard turns those sessions into a colorful dashboard with a daily goal, streak, graphs, a per-subject breakdown and a full history, all inside a normal note.
+**A study-time tracker that lives inside your Obsidian vault.** Press play when you start studying, press stop when you finish. Study Dashboard turns those sessions into a colorful dashboard with a daily goal, streak, graphs, a breakdown by subject and activity and a full history, all inside a normal note.
 
 - **One plugin, nothing else to install.** No Dataview, no templates, no accounts.
 - **Works everywhere Obsidian does:** desktop, tablet and phone, light and dark themes.
@@ -40,7 +40,7 @@ The top card is where you log time.
 ![Stacked study-time graph with a dashed goal line, next to the by-subject breakdown](docs/shot-graph.png)
 
 - The **Study time** graph shows the last 7, 14 or 30 days. Each bar is **stacked by subject** in that subject's color, and each dashed green mark shows the goal for that date, if recorded. Hover (or tap) a bar for that day's details.
-- **By subject** ranks your subjects by time with the number of days you studied each one and its share of the total. Switch between **Today** (the default), **Yesterday**, **Week**, **Month** and **All**. The card shows the total study time for the selected range, even when no time was logged. Today and Yesterday also show how many sessions each subject had. The gear opens subject management.
+- **Study breakdown** shows time by **Subject**, **Activity**, or **Subject + activity** (activities listed under each subject). Use the **Subject** and **Activity** filters separately or together to narrow the total. Switch between **Today** (the default), **Yesterday**, **Week**, **Month** and **All**. The gear opens subject management.
 - Both are interactive: click a bar or a subject and the session list below narrows to it (see [Filtering](#clicking-to-filter)).
 
 ### Spot your consistency
@@ -93,7 +93,7 @@ Every session is listed newest first, grouped by day with each day's total. Use 
 Subjects work like tags. Each one has its own color, used everywhere: the subject box dot, the graph, the subject bars, the session cards.
 
 - **Add one:** type a new name in the subject box and start the session. It is added to your list automatically. The same happens when you type a new subject while editing a session.
-- **Remove one:** press the gear icon in the *By subject* card and use the bin next to it.
+- **Remove one:** press the gear icon in the *Study breakdown* card and use the bin next to it.
 - Removing a subject only removes it from your subject list. Past sessions keep their subject, and the stats still count them.
 - Names are matched ignoring upper/lower case, so *Ethics* and *ethics* are the same subject and get the same color.
 - Leaving the subject empty files the session under **No subject**.
@@ -123,7 +123,7 @@ The dashboard is interactive. Click any of these and the **Sessions** list narro
 
 - a **bar** in the study time graph (that day),
 - a **square** in the activity heatmap (that day),
-- a **subject** in the By subject card.
+- a **subject** in the Study breakdown card.
 
 Active filters appear as blue chips at the top of the Sessions card. Click a chip to remove that filter. You can combine a day and a subject.
 
@@ -212,7 +212,7 @@ If you want full control of the layout, run **Convert dashboard to custom blocks
 | `study-timer` | The header card with ring, clock, play button, subject and note |
 | `study-stats` | The four stat tiles |
 | `study-graph` | The stacked study time graph |
-| `study-subjects` | The by-subject breakdown |
+| `study-subjects` | The study breakdown by subject and activity |
 | `study-heatmap` | The activity heatmap |
 | `study-sessions` | The session list |
 | `study-data` | The "View all data" card |
@@ -355,12 +355,13 @@ No. Your sessions are normal notes in your vault and stay there.
 - Each **dashed green mark** is the recorded goal for that date.
 - Hover over a bar (or tap it on a phone) to see that day's total and top subjects in the line above the graph. Click or tap to filter the session list to that day.
 
-#### By subject
+#### Study breakdown
 
-- Colored bars ranking your subjects by time, with the number of days you studied each one and its share of the total.
-- Switch between **Today**, **Yesterday**, **Week**, **Month** and **All**. The total follows the selected period.
-- Click a subject to filter the session list to it. Click again to clear.
-- The gear opens subject management.
+- Choose **Subject** to see total time per subject or **Activity** to see total time per activity across all subjects.
+- Choose **Subject + activity** to see how each subject’s time splits across activities. For example, **Quant · 1h 30m** can show **Watched lectures · 1h** and **Solved questions · 30m** underneath. Each nested percentage is a share of that subject’s displayed time.
+- Narrow the card to a specific **Subject**, **Activity**, or both. The filtered total counts each matching session once. Earlier logs without an activity still count under **No activity**.
+- Switch between **Today**, **Yesterday**, **Week**, **Month** and **All**. Daily views show session counts, and longer ranges show days studied. Existing session notes are unchanged.
+- Click a subject row to filter the separate session list; click again to clear. The gear opens subject management.
 
 #### Activity heatmap
 

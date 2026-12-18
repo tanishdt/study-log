@@ -20,7 +20,11 @@ import {
 	sessionMs,
 	startOfWeek,
 	streaks,
-	subjectBreakdown,
+	breakdownActivity,
+	breakdownSubject,
+	studyBreakdown,
+	type BreakdownMode,
+	type BreakdownRow,
 	subjectColor,
 	totalsByDay,
 	weekToDate,
@@ -38,7 +42,7 @@ const SECTION_NAMES: Record<Section, string> = {
 	timer: "Timer",
 	stats: "Overview",
 	graph: "Study time graph",
-	subjects: "By subject",
+	subjects: "Study breakdown",
 	heatmap: "Activity",
 	sessions: "Sessions",
 	data: "Data",
@@ -72,6 +76,8 @@ function dateFromKey(key: string): Date {
 
 export class DashboardBlock extends MarkdownRenderChild {
 	private range: Range = "today";
+	private breakdownMode: BreakdownMode = "subject";
+	private breakdownFilters = { subject: null as string | null, activity: null as string | null };
 	private graphDays: GraphDays = 14;
 	private heatmapFocus: string | null = null;
 	private showAll = false;
@@ -880,7 +886,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 	private renderSubjects(el: HTMLElement, all: Session[], now: Date, selected: string | null): void {
 		const card = el.createDiv("sd-card");
 		const head = card.createDiv("sd-card-head");
-		head.createDiv({ cls: "sd-card-title", text: "By subject" });
+		head.createDiv({ cls: "sd-card-title", text: "Study breakdown" });
 
 		const right = head.createDiv("sd-head-actions");
 		const seg = right.createDiv("sd-seg");
@@ -907,6 +913,34 @@ export class DashboardBlock extends MarkdownRenderChild {
 		setIcon(manage, "settings");
 		manage.addEventListener("click", () => new SubjectsModal(this.plugin.app, this.plugin, this.dashId).open());
 
+		const controls = card.createDiv("sd-breakdown-controls");
+		const renderControl = (label: string, values: [string, string][], value: string, onSelect: (next: string) => void) => {
+			const group = controls.createEl("label", { cls: "sd-breakdown-control" });
+			group.createSpan({ text: label });
+			const input = group.createEl("select", { attr: { "data-breakdown": label, "aria-label": label } });
+			for (const [key, title] of values) input.createEl("option", { text: title, attr: { value: key } });
+			input.value = value;
+			input.addEventListener("change", () => {
+				onSelect(input.value);
+				this.render();
+				this.containerEl.querySelector<HTMLElement>(`[data-breakdown="${label}"]`)?.focus();
+			});
+		};
+		renderControl("Group by", [["subject", "Subject"], ["activity", "Activity"], ["both", "Subject + activity"]],
+			this.breakdownMode, (value) => { this.breakdownMode = value as BreakdownMode; });
+		for (const [key, label, getName] of [
+			["subject", "Subject", breakdownSubject],
+			["activity", "Activity", breakdownActivity],
+		] as const) {
+			const options = [...new Set(all.map(getName))].sort((a, b) => a.localeCompare(b));
+			const current = this.breakdownFilters[key];
+			// Preserve the filter across dates, even if no sessions match on the newly selected day.
+			const available = current !== null && !options.includes(current) ? [...options, current] : options;
+			renderControl(label, [["", `All ${key === "activity" ? "activities" : "subjects"}`],
+				...available.map((name): [string, string] => [name, name])], current ?? "",
+				(value) => { this.breakdownFilters[key] = value || null; });
+		}
+
 		const today0 = startOfDay(now);
 		const yesterday0 = addDays(today0, -1);
 		let from: Date | null = null;
@@ -918,30 +952,31 @@ export class DashboardBlock extends MarkdownRenderChild {
 		} else if (this.range === "week") from = startOfWeek(now, this.plugin.settings.weekStart);
 		else if (this.range === "month") from = new Date(now.getFullYear(), now.getMonth(), 1);
 		const dayView = this.range === "today" || this.range === "yesterday";
-		const rows = subjectBreakdown(all, from, now, to);
+		const rows = studyBreakdown(all, from, to, now, this.breakdownMode, this.breakdownFilters);
 		const total = rows.reduce((a, r) => a + r.ms, 0);
 		const summary = card.createDiv({ cls: "sd-subj-total", attr: { role: "status" } });
-		summary.createSpan({ cls: "sd-muted", text: rangeLabel === "All" ? "All-time total" : "Total · " + rangeLabel });
+		const isFiltered = this.breakdownFilters.subject !== null || this.breakdownFilters.activity !== null;
+		summary.createSpan({ cls: "sd-muted", text: isFiltered ? `Filtered total · ${rangeLabel}` : rangeLabel === "All" ? "All-time total" : "Total · " + rangeLabel });
 		summary.createEl("strong", { text: formatDuration(total) });
 		if (rows.length === 0) {
 			card.createDiv({
 				cls: "sd-empty",
-				text: dayView ? `Nothing logged ${this.range} yet.` : "No sessions in this period yet.",
+				text: isFiltered ? "No sessions match these filters in this period." : dayView ? `Nothing logged ${this.range} yet.` : "No sessions in this period yet.",
 			});
 			return;
 		}
-		const denominator = total || 1;
-		const top = rows[0].ms || 1;
-		for (const r of rows) {
-			const color = labelColor(r.subject);
-			const row = card.createDiv({
-				cls: "sd-subj" + (selected === r.subject ? " is-selected" : ""),
-				attr: { role: "button", tabindex: "0" },
+		const renderRow = (
+			parent: HTMLElement, r: BreakdownRow, denominator: number, top: number, isSubject: boolean
+		) => {
+			const color = isSubject ? labelColor(r.label) : subjectColor(r.label === NO_ACTIVITY ? "" : r.label);
+			const row = parent.createDiv({
+				cls: "sd-subj" + (isSubject ? " sd-subj-clickable" : "") + (isSubject && selected === r.label ? " is-selected" : ""),
+				attr: isSubject ? { role: "button", tabindex: "0", "aria-pressed": String(selected === r.label) } : undefined,
 			});
 			row.style.setProperty("--c", color);
 			const name = row.createDiv("sd-subj-name");
 			name.createSpan("sd-dot").style.background = color;
-			name.createSpan({ text: r.subject });
+			name.createSpan({ text: r.label });
 			name.createSpan({
 				cls: "sd-muted",
 				text: dayView
@@ -951,9 +986,10 @@ export class DashboardBlock extends MarkdownRenderChild {
 			row.createDiv({ cls: "sd-subj-time", text: formatDuration(r.ms) });
 			const track = row.createDiv("sd-subj-bar");
 			const fill = track.createSpan();
-			fill.style.width = `${Math.max(2, (r.ms / top) * 100)}%`;
+			fill.style.width = `${r.ms > 0 ? Math.max(2, (r.ms / top) * 100) : 0}%`;
 			fill.style.background = color;
-			const toggle = () => this.plugin.setFilter(this.dashId, { subject: selected === r.subject ? null : r.subject });
+			if (!isSubject) return;
+			const toggle = () => this.plugin.setFilter(this.dashId, { subject: selected === r.label ? null : r.label });
 			row.addEventListener("click", toggle);
 			row.addEventListener("keydown", (e) => {
 				if (e.key === "Enter" || e.key === " ") {
@@ -961,6 +997,15 @@ export class DashboardBlock extends MarkdownRenderChild {
 					toggle();
 				}
 			});
+		};
+		for (const row of rows) {
+			renderRow(card, row, total || 1, rows[0].ms || 1, this.breakdownMode !== "activity");
+			if (!row.children.length) continue;
+			const children = card.createDiv({
+				cls: "sd-breakdown-children",
+				attr: { role: "group", "aria-label": `Activities for ${row.label}` },
+			});
+			for (const child of row.children) renderRow(children, child, row.ms || 1, row.ms || 1, false);
 		}
 	}
 

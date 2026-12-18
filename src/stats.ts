@@ -1,6 +1,6 @@
 import { DEFAULT_HEAT_BANDS, type HeatBand } from "./heatmap";
 import type { Session } from "./types";
-import { NO_SUBJECT } from "./types";
+import { NO_ACTIVITY, NO_SUBJECT } from "./types";
 
 type S = Pick<Session, "start" | "end" | "subject">;
 
@@ -109,23 +109,71 @@ export function subjectBreakdown(
 	/** Exclusive upper day: sessions that started on or after this day are left out. */
 	to: Date | null = null
 ): SubjectRow[] {
-	const f = from ? dayKey(from) : "";
-	const u = to ? dayKey(to) : "";
-	const map = new Map<string, { ms: number; days: Set<string>; sessions: number }>();
-	for (const s of sessions) {
-		const k = dayKey(s.start);
-		if (k < f) continue;
-		if (u && k >= u) continue;
-		const name = s.subject.trim() || NO_SUBJECT;
-		const row = map.get(name) ?? { ms: 0, days: new Set<string>(), sessions: 0 };
-		row.ms += sessionMs(s, now);
-		row.days.add(k);
-		row.sessions += 1;
-		map.set(name, row);
+	return studyBreakdown(sessions, from, to, now, "subject", { subject: null, activity: null })
+		.map(({ label, ms, days, sessions }) => ({ subject: label, ms, days, sessions }));
+}
+
+export type BreakdownMode = "subject" | "activity" | "both";
+type BreakdownSession = S & Pick<Session, "activity">;
+export const breakdownSubject = (s: S): string => s.subject.trim() || NO_SUBJECT;
+export const breakdownActivity = (s: BreakdownSession): string => s.activity?.trim() || NO_ACTIVITY;
+
+export interface BreakdownRow {
+	label: string;
+	ms: number;
+	days: number;
+	sessions: number;
+	children: BreakdownRow[];
+}
+
+/** The breakdown uses the same start-date attribution as the rest of the dashboard. */
+export function studyBreakdown(
+	sessions: BreakdownSession[],
+	from: Date | null,
+	to: Date | null,
+	now: Date,
+	mode: BreakdownMode,
+	filter: { subject: string | null; activity: string | null }
+): BreakdownRow[] {
+	interface Bin {
+		ms: number;
+		days: Set<string>;
+		sessions: number;
+		children: Map<string, Bin>;
 	}
-	return [...map.entries()]
-		.map(([subject, r]) => ({ subject, ms: r.ms, days: r.days.size, sessions: r.sessions }))
-		.sort((a, b) => b.ms - a.ms);
+	const first = from ? dayKey(from) : "";
+	const end = to ? dayKey(to) : "9999-99-99";
+	const bins = new Map<string, Bin>();
+	const add = (map: Map<string, Bin>, label: string, day: string, ms: number) => {
+		let row = map.get(label);
+		if (!row) {
+			row = { ms: 0, days: new Set(), sessions: 0, children: new Map() };
+			map.set(label, row);
+		}
+		row.ms += ms;
+		row.days.add(day);
+		row.sessions++;
+		return row;
+	};
+	for (const session of sessions) {
+		const day = dayKey(session.start);
+		if (day < first || day >= end) continue;
+		const subject = breakdownSubject(session);
+		const activity = breakdownActivity(session);
+		if (filter.subject !== null && filter.subject !== subject) continue;
+		if (filter.activity !== null && filter.activity !== activity) continue;
+		const ms = sessionMs(session, now);
+		const row = add(bins, mode === "activity" ? activity : subject, day, ms);
+		if (mode === "both") add(row.children, activity, day, ms);
+	}
+	const rows = (map: Map<string, Bin>): BreakdownRow[] => [...map].map(([label, bin]) => ({
+		label,
+		ms: bin.ms,
+		days: bin.days.size,
+		sessions: bin.sessions,
+		children: rows(bin.children),
+	})).sort((a, b) => b.ms - a.ms);
+	return rows(bins);
 }
 
 export function lastNDays(

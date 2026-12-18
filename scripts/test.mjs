@@ -507,4 +507,43 @@ test("session activity is optional and can be changed or cleared without touchin
  assert.ok(!logic.buildContent({...s,activity:"",dashboardId:"cfa",session:1,edited:false}).includes("activity:"));
 });
 
+const breakdownNow = D(2026, 12, 19, 12);
+const breakdownDay = D(2026, 12, 19);
+const breakdownEnd = D(2026, 12, 20);
+const breakdownInput = [
+	{ ...sess(D(2026, 12, 19, 8), D(2026, 12, 19, 9), "Quant"), activity: " Lectures " },
+	{ ...sess(D(2026, 12, 19, 9), D(2026, 12, 19, 9, 30), "Quant"), activity: "Questions" },
+	{ ...sess(D(2026, 12, 19, 10), D(2026, 12, 19, 10, 30), "Ethics"), activity: "Lectures" },
+	sess(D(2026, 12, 19, 11, 45), null, "Ethics"),
+	{ ...sess(D(2026, 12, 18, 23), D(2026, 12, 19, 1), "Quant"), activity: "Questions" },
+	{ ...sess(D(2026, 12, 20, 9), D(2026, 12, 20, 10), "Quant"), activity: "Lectures" },
+];
+const view = (mode, subject = null, activity = null) =>
+	stats.studyBreakdown(breakdownInput, breakdownDay, breakdownEnd, breakdownNow, mode, { subject, activity });
+const pairs = (rows) => rows.map(({ label, ms }) => [label, ms / 60000]);
+
+test("activity totals combine subjects and include older untagged sessions", () => {
+	assert.deepEqual(pairs(view("activity")), [["Lectures", 90], ["Questions", 30], ["No activity", 15]]);
+	assert.deepEqual(pairs(view("subject")), [["Quant", 90], ["Ethics", 45]]);
+});
+
+test("combined view nests the activity totals and does not double-count", () => {
+	const rows = view("both");
+	assert.deepEqual(pairs(rows), [["Quant", 90], ["Ethics", 45]]);
+	assert.deepEqual(pairs(rows[0].children), [["Lectures", 60], ["Questions", 30]]);
+	assert.deepEqual(pairs(rows[1].children), [["Lectures", 30], ["No activity", 15]]);
+	assert.equal(rows[1].sessions, 2);
+	for (const row of rows) assert.equal(row.children.reduce((sum, child) => sum + child.ms, 0), row.ms);
+});
+
+test("subject and activity filters work independently and intersect", () => {
+	assert.deepEqual(pairs(view("activity", "Ethics")), [["Lectures", 30], ["No activity", 15]]);
+	assert.deepEqual(pairs(view("subject", null, "Lectures")), [["Quant", 60], ["Ethics", 30]]);
+	assert.deepEqual(pairs(view("both", "Quant", "Lectures")), [["Quant", 60]]);
+	assert.deepEqual(pairs(view("both", "Ethics", "No activity")), [["Ethics", 15]]);
+	assert.deepEqual(view("both", "Ethics", "Questions"), []);
+	const yesterday = stats.studyBreakdown(breakdownInput, D(2026, 12, 18), breakdownDay, breakdownNow, "both", { subject: null, activity: null });
+	assert.deepEqual(pairs(yesterday[0].children), [["Questions", 120]]);
+});
+
 console.log(`\n${passed} passed`);
