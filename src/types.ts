@@ -9,6 +9,7 @@ export interface Session {
 	/** null while the session is still running. */
 	end: Date | null;
 	subject: string;
+	activity?: string;
 	note: string;
 	edited: boolean;
 }
@@ -27,6 +28,7 @@ export interface DashboardInfo {
 	id: string;
 	name: string;
 	subjects: string[];
+	activities?: string[];
 	lastSubject: string;
 	/** Minutes needed in a day to count towards the streak. Falls back to the global setting. */
 	streakMinMinutes?: number;
@@ -66,6 +68,7 @@ export const ALL_SECTIONS: Section[] = ["timer", "stats", "graph", "subjects", "
 
 export const CURRENT_DATA_VERSION = 2;
 export const NO_SUBJECT = "No subject";
+export const NO_ACTIVITY = "No activity";
 
 export const DEFAULT_SETTINGS: PluginSettings = {
 	rootFolder: "Study Logs",

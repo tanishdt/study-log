@@ -457,6 +457,12 @@ MIT licensed. Made by Tanish Vijay.
 
 MIT licensed. Made by [Tanish Vijay](https://www.tanish.digital/).
 
+### Log what you studied
+
+The optional **Activity** dropdown sits directly below **Subject** in the timer. Type an activity such as “Watched lectures” or “Solved questions” and choose **Add**, then start the timer. Your activities are reused across subjects on that dashboard. You can also add or remove the choices under **Settings → Study Dashboard → Activities** for the dashboard. Removing a choice does not edit old sessions.
+
+Activity is shown with the saved session and can be changed in **Edit session**. It is available in the Data view and CSV export. Old sessions remain unchanged and show no activity unless you add one.
+
 ## Reuse and attribution
 
 This plugin was created by [Tanish Vijay](https://tanish.digital/). Under the [MIT License](LICENSE), you must retain the original copyright and license notices in all copies or substantial portions of the software. If you publish a fork or build on this plugin, a credit in your README such as “Based on work by Tanish Vijay” is appreciated.

@@ -127,6 +127,7 @@ export default class StudyDashboardPlugin extends Plugin {
 		this.settings.dashboards = { ...(saved?.dashboards ?? {}) };
 		for (const d of Object.values(this.settings.dashboards)) {
 			d.subjects = d.subjects ?? [];
+			d.activities = Array.isArray(d.activities) ? d.activities.filter((a) => typeof a === "string" && a.trim().length > 0) : [];
 			d.lastSubject = d.lastSubject ?? "";
 		}
 		const key = dayKey(new Date());
@@ -341,9 +342,29 @@ export default class StudyDashboardPlugin extends Plugin {
 		this.refresh();
 	}
 
+	async ensureActivity(dashId: string, value: string): Promise<string> {
+		const activity = value.trim();
+		if (!activity) return "";
+		const d = this.getDashboard(dashId);
+		const choices = (d.activities ??= []);
+		const existing = choices.find((a) => a.toLowerCase() === activity.toLowerCase());
+		if (existing) return existing;
+		choices.push(activity);
+		await this.saveSettings();
+		this.refresh();
+		return activity;
+	}
+
+	async removeActivity(dashId: string, activity: string): Promise<void> {
+		const d = this.getDashboard(dashId);
+		d.activities = (d.activities ?? []).filter((a) => a !== activity);
+		await this.saveSettings();
+		this.refresh();
+	}
+
 	// ---------- sessions ----------
 
-	async startSession(dashId: string, subject: string, note: string): Promise<void> {
+	async startSession(dashId: string, subject: string, note: string, activity = ""): Promise<void> {
 		if (this.store.getRunning(dashId)) {
 			new Notice("A session is already running on this dashboard.");
 			return;
@@ -353,7 +374,8 @@ export default class StudyDashboardPlugin extends Plugin {
 			await this.ensureSubject(dashId, subject);
 			d.lastSubject = subject.trim();
 			await this.saveSettings();
-			await this.store.start(dashId, subject.trim(), note.trim());
+			const chosenActivity = await this.ensureActivity(dashId, activity);
+			await this.store.start(dashId, subject.trim(), note.trim(), chosenActivity);
 		} catch (e) {
 			console.error(e);
 			new Notice("Could not start the session: " + (e as Error).message);
@@ -377,7 +399,10 @@ export default class StudyDashboardPlugin extends Plugin {
 
 	async applyEdit(s: Session, input: EditInput): Promise<boolean> {
 		await this.ensureSubject(s.dashboardId, input.subject);
-		return this.store.edit(s, input);
+		const activity = input.activity === undefined || input.activity.trim() === (s.activity ?? "")
+			? s.activity
+			: await this.ensureActivity(s.dashboardId, input.activity);
+		return this.store.edit(s, { ...input, activity });
 	}
 
 	private pickDashboard(run: (d: DashboardInfo) => void): void {

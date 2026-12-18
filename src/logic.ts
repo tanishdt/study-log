@@ -7,6 +7,7 @@ export interface EditInput {
 	startTime: string; // HH:MM
 	endTime: string; // HH:MM or "" for still running
 	subject: string;
+	activity?: string;
 	note: string;
 }
 
@@ -14,6 +15,7 @@ export interface EditPlan {
 	start: Date;
 	end: Date | null;
 	subject: string;
+	activity: string;
 	note: string;
 	dateChanged: boolean;
 	changes: string[];
@@ -29,7 +31,7 @@ const clip = (s: string): string => {
 };
 
 export function planEdit(
-	s: Pick<Session, "start" | "end" | "subject" | "note">,
+	s: Pick<Session, "start" | "end" | "subject" | "activity" | "note">,
 	c: EditInput
 ): EditPlan {
 	const [y, mo, d] = c.date.split("-").map(Number);
@@ -55,9 +57,11 @@ export function planEdit(
 	const newEnd = end ? timeKey(end) : "running";
 	if (oldEnd !== newEnd) changes.push(`end: ${oldEnd} → ${newEnd}`);
 	if (c.subject !== s.subject) changes.push(`subject: ${clip(s.subject)} → ${clip(c.subject)}`);
+	const activity = c.activity?.trim() ?? s.activity ?? "";
+	if (activity !== (s.activity ?? "")) changes.push(`activity: ${clip(s.activity ?? "")} → ${clip(activity)}`);
 	if (c.note !== s.note) changes.push(`note: ${clip(s.note)} → ${clip(c.note)}`);
 
-	return { start, end, subject: c.subject, note: c.note, dateChanged, changes };
+	return { start, end, subject: c.subject, activity, note: c.note, dateChanged, changes };
 }
 
 export function minutesBetween(start: Date, end: Date): number {
@@ -75,6 +79,7 @@ export function buildContent(s: Omit<Session, "path">): string {
 		`end: ${s.end ? q(localStamp(s.end)) : '""'}`,
 		`duration: ${s.end ? minutesBetween(s.start, s.end) : '""'}`,
 		`subject: ${q(s.subject)}`,
+		...(s.activity ? [`activity: ${q(s.activity)}`] : []),
 		`note: ${q(s.note)}`,
 		`edited: ${s.edited ? "true" : "false"}`,
 		"---",
@@ -255,11 +260,11 @@ const csvCell = (v: string | number): string => {
 	return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-export const CSV_HEADER = ["date", "session", "start", "end", "duration_min", "subject", "note", "edited"];
+export const CSV_HEADER = ["date", "session", "start", "end", "duration_min", "subject", "note", "edited", "activity"];
 
 /** Every session as CSV (oldest first when the caller sorts that way). */
 export function sessionsToCsv(
-	sessions: Pick<Session, "start" | "end" | "session" | "subject" | "note" | "edited">[]
+	sessions: Pick<Session, "start" | "end" | "session" | "subject" | "note" | "edited" | "activity">[]
 ): string {
 	const lines = [CSV_HEADER.join(",")];
 	for (const s of sessions) {
@@ -273,6 +278,7 @@ export function sessionsToCsv(
 				s.subject,
 				s.note,
 				s.edited ? "true" : "false",
+				s.activity ?? "",
 			]
 				.map(csvCell)
 				.join(",")

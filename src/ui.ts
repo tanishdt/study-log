@@ -3,7 +3,7 @@ import { applyDashboardWidth, watchDashboardWidth } from "./pane-width";
 import { MarkdownRenderChild, setIcon } from "obsidian";
 import type StudyDashboardPlugin from "./main";
 import type { Layout, Section, Session } from "./types";
-import { NO_SUBJECT } from "./types";
+import { NO_ACTIVITY, NO_SUBJECT } from "./types";
 import {
 	addDays,
 	startOfDay,
@@ -79,6 +79,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 	private runningStart: Date | null = null;
 	private lastMinute = -1;
 	private draftSubject: string;
+	private draftActivity = "";
 	private draftNote = "";
 	private pending = 0;
 	private animate = true; // grow-in animation on the first draw only
@@ -512,8 +513,10 @@ export class DashboardBlock extends MarkdownRenderChild {
 			} else {
 				const subject = this.draftSubject;
 				const note = this.draftNote;
+				const activity = this.draftActivity;
 				this.draftNote = "";
-				void this.plugin.startSession(this.dashId, subject, note);
+				this.draftActivity = "";
+				void this.plugin.startSession(this.dashId, subject, note, activity);
 			}
 		});
 
@@ -521,8 +524,9 @@ export class DashboardBlock extends MarkdownRenderChild {
 		const bottom = card.createDiv("sd-hero-bottom");
 		if (running) {
 			this.chip(bottom, running.subject || NO_SUBJECT, subjectColor(running.subject));
+			if (running.activity) this.chip(bottom, running.activity, subjectColor(running.activity));
 			if (running.note) bottom.createSpan({ cls: "sd-session-note", text: running.note });
-			const edit = bottom.createEl("button", { cls: "sd-link sd-push", text: "Edit start time" });
+			const edit = bottom.createEl("button", { cls: "sd-link sd-push", text: "Edit session" });
 			edit.addEventListener("click", () =>
 				new EditSessionModal(this.plugin.app, this.plugin, running).open()
 			);
@@ -535,7 +539,11 @@ export class DashboardBlock extends MarkdownRenderChild {
 			return;
 		}
 
-		this.renderSubjectPicker(bottom, dash.subjects);
+		const selectors = bottom.createDiv("sd-session-selectors");
+		this.renderSessionPicker(selectors, dash.subjects, "Subject", NO_SUBJECT,
+			() => this.draftSubject, (value) => { this.draftSubject = value; });
+		this.renderSessionPicker(selectors, dash.activities ?? [], "Activity", NO_ACTIVITY,
+			() => this.draftActivity, (value) => { this.draftActivity = value; });
 		const note = bottom.createEl("input", { type: "text", cls: "sd-input" });
 		note.placeholder = "Note (optional)";
 		note.value = this.draftNote;
@@ -543,20 +551,21 @@ export class DashboardBlock extends MarkdownRenderChild {
 	}
 
 
-	/** Type to search your subjects; pick one, or add what you typed as a new subject. */
-	private renderSubjectPicker(parent: HTMLElement, subjects: string[]): void {
+	/** Shared searchable dropdown for subjects and session activities. */
+	private renderSessionPicker(parent: HTMLElement, choices: string[], label: string, blank: string, get: () => string, set: (value: string) => void): void {
 		const wrap = parent.createDiv("sd-combo");
 		const dot = wrap.createSpan("sd-dot sd-dot-lg");
-		dot.style.background = subjectColor(this.draftSubject);
+		dot.style.background = subjectColor(get());
 		const input = wrap.createEl("input", { type: "text", cls: "sd-input sd-combo-input" });
-		input.placeholder = "Subject (type to search or add)";
-		input.value = this.draftSubject;
+		input.placeholder = label + " (type to search or add)";
+		input.value = get();
 		input.setAttribute("role", "combobox");
+		input.setAttribute("aria-label", label);
 		input.setAttribute("aria-expanded", "false");
 		input.autocomplete = "off";
 		const caret = wrap.createEl("button", {
 			cls: "sd-combo-caret",
-			attr: { type: "button", "aria-label": "Show all subjects", tabindex: "-1" },
+			attr: { type: "button", "aria-label": "Show all " + label.toLowerCase() + (label === "Activity" ? " options" : "s"), tabindex: "-1" },
 		});
 		setIcon(caret, "chevron-down");
 		const list = wrap.createDiv("sd-combo-list");
@@ -568,7 +577,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 
 		const choose = (value: string) => {
 			filtering = false;
-			this.draftSubject = value;
+			set(value);
 			input.value = value;
 			dot.style.background = subjectColor(value);
 			close();
@@ -594,16 +603,16 @@ export class DashboardBlock extends MarkdownRenderChild {
 		};
 		const open = () => {
 			const q = filtering ? input.value.trim().toLowerCase() : "";
-			options = subjects
+			options = choices
 				.filter((s) => !q || s.toLowerCase().includes(q))
 				.map((s) => ({ label: s, value: s, isNew: false }));
 			const typed = filtering ? input.value.trim() : "";
-			if (typed && !subjects.some((s) => s.toLowerCase() === typed.toLowerCase())) {
+			if (typed && !choices.some((s) => s.toLowerCase() === typed.toLowerCase())) {
 				options.push({ label: `Add “${typed}”`, value: typed, isNew: true });
 			}
-			if (!q) options.unshift({ label: NO_SUBJECT, value: "", isNew: false });
+			if (!q) options.unshift({ label: blank, value: "", isNew: false });
 			if (options.length === 0) return close();
-			if (!filtering) active = options.findIndex((o) => o.value === this.draftSubject);
+			if (!filtering) active = options.findIndex((o) => o.value === get());
 			active = Math.min(active, options.length - 1);
 			paint();
 			list.querySelector(".is-active")?.scrollIntoView({ block: "nearest" });
@@ -632,8 +641,8 @@ export class DashboardBlock extends MarkdownRenderChild {
 		});
 		input.addEventListener("input", () => {
 			filtering = true;
-			this.draftSubject = input.value.trim();
-			dot.style.background = subjectColor(this.draftSubject);
+			set(input.value.trim());
+			dot.style.background = subjectColor(get());
 			active = -1;
 			open();
 		});
@@ -658,7 +667,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 			}
 		});
 		input.addEventListener("blur", () => {
-			this.draftSubject = input.value.trim();
+			set(input.value.trim());
 			window.setTimeout(close, 0);
 		});
 	}
@@ -1165,6 +1174,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 			});
 			const tags = main.createDiv("sd-session-tags");
 			this.chip(tags, s.subject || NO_SUBJECT, color);
+			if (s.activity) this.chip(tags, s.activity, subjectColor(s.activity));
 			if (s.note) tags.createSpan({ cls: "sd-session-note", text: s.note });
 
 			const actions = row.createDiv("sd-actions");

@@ -113,6 +113,7 @@ export class SessionStore {
 			start,
 			end: parseStamp(fm.end),
 			subject: fm.subject ? String(fm.subject) : "",
+			activity: typeof fm.activity === "string" ? fm.activity : "",
 			note: fm.note ? String(fm.note) : "",
 			edited: fm.edited === true,
 		};
@@ -142,7 +143,7 @@ export class SessionStore {
 
 	// ---------- changes ----------
 
-	async start(dashId: string, subject: string, note: string): Promise<Session> {
+	async start(dashId: string, subject: string, note: string, activity = ""): Promise<Session> {
 		const now = new Date();
 		const date = dayKey(now);
 		const folder = this.folderFor(dashId);
@@ -154,6 +155,7 @@ export class SessionStore {
 			start: now,
 			end: null,
 			subject,
+			activity,
 			note,
 			edited: false,
 		};
@@ -201,6 +203,8 @@ export class SessionStore {
 			fm.end = plan.end ? localStamp(plan.end) : "";
 			fm.duration = plan.end ? minutesBetween(plan.start, plan.end) : "";
 			fm.subject = plan.subject;
+			if (plan.activity) fm.activity = plan.activity;
+			else delete fm.activity;
 			fm.note = plan.note;
 			fm.edited = true;
 		});
@@ -217,6 +221,7 @@ export class SessionStore {
 			start: plan.start,
 			end: plan.end,
 			subject: plan.subject,
+			activity: plan.activity,
 			note: plan.note,
 			edited: true,
 		});

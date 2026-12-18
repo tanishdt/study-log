@@ -1187,3 +1187,7 @@ body.is-mobile .sd-tile-edit {
 .sd-heat-setting-error { color: var(--text-error); font-size: var(--font-ui-small); }
 .sd-heat-setting-error:empty { display: none; }
 .sd-period-detail { margin-top: 3px; }
+
+/* Subject and activity share a vertically stacked timer picker layout. */
+.sd-session-selectors { display: grid; gap: 8px; flex: 1 1 200px; min-width: 0; }
+.sd-session-selectors .sd-combo:focus-within { z-index: 1; }

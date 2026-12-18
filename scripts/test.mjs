@@ -366,7 +366,7 @@ test("CSV export quotes commas, quotes and newlines; running sessions have no en
 		mk({ session: 2, end: null, subject: "" }),
 	]);
 	const lines = csv.split("\n");
-	assert.equal(lines[0], "date,session,start,end,duration_min,subject,note,edited");
+	assert.equal(lines[0], "date,session,start,end,duration_min,subject,note,edited,activity");
 	assert.ok(csv.includes('"ratios, ""hard"" ones\nretry"'));
 	assert.ok(csv.includes("2026-12-09,1,2026-12-09T09:00:00,2026-12-09T10:30:00,90,Quants"));
 	assert.ok(csv.includes("2026-12-09,2,2026-12-09T09:00:00,,,,,false"));
@@ -484,6 +484,27 @@ test("overview averages only distinct dates with time in the chosen period", () 
 	assert.deepEqual(stats.loggedDayStats(totals, stats.startOfWeek(today, 1), today), { days: 1, averageMs: 4 * HOUR });
 	assert.deepEqual(stats.loggedDayStats(totals, D(2026, 12, 1), today), { days: 2, averageMs: 3 * HOUR });
 	assert.deepEqual(stats.loggedDayStats(totals, D(2026, 12, 8), today), { days: 0, averageMs: null });
+});
+
+
+
+
+test("session activity is optional and can be changed or cleared without touching dates or subjects", () => {
+ const s = sess(D(2026, 12, 9, 9), D(2026, 12, 9, 10), "Quant");
+ s.note = "";
+ const input = {date:"2026-12-09",startTime:"09:00",endTime:"10:00",subject:"Quant",note:""};
+ assert.deepEqual(logic.planEdit(s,input).changes,[]);
+ const plan = logic.planEdit(s,{...input,activity:"  Solved questions  "});
+ assert.equal(plan.start,s.start);
+ assert.equal(plan.subject,"Quant");
+ assert.equal(plan.activity,"Solved questions");
+ assert.deepEqual(plan.changes,['activity: (empty) → "Solved questions"']);
+ s.activity=plan.activity;
+ assert.equal(logic.planEdit(s,input).activity,"Solved questions");
+ assert.equal(logic.planEdit(s,{...input,activity:""}).activity,"");
+ assert.ok(logic.buildContent({...s,dashboardId:"cfa",session:1,edited:false}).includes('activity: "Solved questions"'));
+ assert.ok(logic.sessionsToCsv([{...s,session:1,edited:false}]).includes('false,Solved questions'));
+ assert.ok(!logic.buildContent({...s,activity:"",dashboardId:"cfa",session:1,edited:false}).includes("activity:"));
 });
 
 console.log(`\n${passed} passed`);

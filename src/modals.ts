@@ -254,12 +254,12 @@ export class ConfirmModal extends Modal {
 }
 
 export class SubjectsModal extends Modal {
-	constructor(app: App, private plugin: StudyDashboardPlugin, private dashId: string) {
+	constructor(app: App, private plugin: StudyDashboardPlugin, private dashId: string, private kind: "subject" | "activity" = "subject") {
 		super(app);
 	}
 
 	onOpen(): void {
-		this.titleEl.setText("Subjects");
+		this.titleEl.setText(this.kind === "subject" ? "Subjects" : "Activities");
 		this.draw();
 	}
 
@@ -269,16 +269,18 @@ export class SubjectsModal extends Modal {
 		const dash = this.plugin.getDashboard(this.dashId);
 		el.createEl("p", {
 			cls: "setting-item-description",
-			text: "These appear in the subject dropdown. Removing a subject does not change past sessions.",
+			text: `These appear in the ${this.kind} dropdown. Removing an option does not change past sessions.`,
 		});
-		if (dash.subjects.length === 0) el.createEl("p", { text: "No subjects yet." });
-		for (const subject of dash.subjects) {
+		const values = this.kind === "subject" ? dash.subjects : dash.activities ?? [];
+		if (values.length === 0) el.createEl("p", { text: "No options yet." });
+		for (const subject of values) {
 			new Setting(el).setName(subject).addExtraButton((b) =>
 				b
 					.setIcon("trash-2")
 					.setTooltip("Remove")
 					.onClick(async () => {
-						await this.plugin.removeSubject(this.dashId, subject);
+						if (this.kind === "activity") await this.plugin.removeActivity(this.dashId, subject);
+						else await this.plugin.removeSubject(this.dashId, subject);
 						this.draw();
 					})
 			);
@@ -287,12 +289,13 @@ export class SubjectsModal extends Modal {
 		const add = async () => {
 			const v = value.trim();
 			if (!v) return;
-			await this.plugin.ensureSubject(this.dashId, v);
+			if (this.kind === "activity") await this.plugin.ensureActivity(this.dashId, v);
+			else await this.plugin.ensureSubject(this.dashId, v);
 			this.draw();
 		};
 		new Setting(el)
 			.addText((t) => {
-				t.setPlaceholder("New subject");
+				t.setPlaceholder("New " + this.kind);
 				t.onChange((v) => (value = v));
 				t.inputEl.addEventListener("keydown", (e) => {
 					if (e.key === "Enter") {
@@ -328,6 +331,7 @@ export class EditSessionModal extends Modal {
 		let startTime = timeKey(s.start);
 		let endTime = s.end && !this.opts.mustSetEnd ? timeKey(s.end) : "";
 		let subject = s.subject;
+		let activity = s.activity ?? "";
 		let note = s.note;
 
 		if (this.opts.mustSetEnd) {
@@ -371,6 +375,16 @@ export class EditSessionModal extends Modal {
 				dl.createEl("option", { value: sub });
 			}
 		});
+		const activityId = listId + "-activities";
+		new Setting(el).setName("Activity").addText((t) => {
+			t.setValue(activity).onChange((v) => (activity = v));
+			t.inputEl.setAttribute("list", activityId);
+			const dl = el.createEl("datalist");
+			dl.id = activityId;
+			for (const a of this.plugin.getDashboard(s.dashboardId).activities ?? []) {
+				dl.createEl("option", { value: a });
+			}
+		});
 		new Setting(el).setName("Note").addText((t) => {
 			t.setValue(note).onChange((v) => (note = v));
 		});
@@ -394,6 +408,7 @@ export class EditSessionModal extends Modal {
 					startTime,
 					endTime,
 					subject: subject.trim(),
+					activity: activity.trim(),
 					note: note.trim(),
 				});
 				new Notice(changed ? "Session updated." : "Nothing changed.");
@@ -456,7 +471,7 @@ export class DataModal extends Modal {
 		let list = this.plugin.store.list(this.dashId);
 		if (q) {
 			list = list.filter((s) =>
-				[dayKey(s.start), s.subject, s.note, `session ${s.session}`].join(" ").toLowerCase().includes(q)
+				[dayKey(s.start), s.subject, s.activity, s.note, `session ${s.session}`].join(" ").toLowerCase().includes(q)
 			);
 		}
 		const dir = this.asc ? 1 : -1;
@@ -483,7 +498,7 @@ export class DataModal extends Modal {
 
 		const bar = contentEl.createDiv("sd-data-bar");
 		const search = bar.createEl("input", { type: "text", cls: "sd-data-search" });
-		search.placeholder = "Search date, subject or note";
+		search.placeholder = "Search date, subject, activity or note";
 		search.value = this.query;
 		search.addEventListener("input", () => {
 			this.query = search.value;
@@ -519,6 +534,7 @@ export class DataModal extends Modal {
 			["End", null],
 			["Duration", "duration"],
 			["Subject", "subject"],
+			["Activity", null],
 			["Note", null],
 		];
 		for (const [label, key] of cols) {
@@ -544,6 +560,7 @@ export class DataModal extends Modal {
 			tr.createEl("td", { text: s.end ? timeKey(s.end) : "running" });
 			tr.createEl("td", { text: formatDuration(sessionMs(s, now)) });
 			tr.createEl("td", { text: s.subject || NO_SUBJECT });
+			tr.createEl("td", { text: s.activity ?? "" });
 			tr.createEl("td", { text: s.note + (s.edited ? " (edited)" : "") });
 			tr.addEventListener("click", () => {
 				const f = this.app.vault.getAbstractFileByPath(s.path);

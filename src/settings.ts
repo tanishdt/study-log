@@ -107,6 +107,9 @@ export class StudySettingTab extends PluginSettingTab {
 					b.setButtonText("Subjects").onClick(() => new SubjectsModal(this.app, this.plugin, d.id).open())
 				)
 				.addButton((b) =>
+					b.setButtonText("Activities").onClick(() => new SubjectsModal(this.app, this.plugin, d.id, "activity").open())
+				)
+				.addButton((b) =>
 					b
 						.setButtonText("Forget")
 						.setWarning()
