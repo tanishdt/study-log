@@ -76,7 +76,7 @@ export default class StudyDashboardPlugin extends Plugin {
 				this.pickDashboard((d) => {
 					const running = this.store.getRunning(d.id);
 					if (running) void this.stopSession(running);
-					else void this.startSession(d.id, d.lastSubject, "");
+					else void this.startSession(d.id, d.lastSubject, "", d.lastActivity);
 				}),
 		});
 		this.addCommand({
@@ -129,6 +129,7 @@ export default class StudyDashboardPlugin extends Plugin {
 			d.subjects = d.subjects ?? [];
 			d.activities = Array.isArray(d.activities) ? d.activities.filter((a) => typeof a === "string" && a.trim().length > 0) : [];
 			d.lastSubject = d.lastSubject ?? "";
+			d.lastActivity = typeof d.lastActivity === "string" && d.activities.includes(d.lastActivity) ? d.lastActivity : "";
 		}
 		const key = dayKey(new Date());
 		this.settings.defaultGoalHistory = { ...(saved?.defaultGoalHistory ?? {}) };
@@ -358,6 +359,7 @@ export default class StudyDashboardPlugin extends Plugin {
 	async removeActivity(dashId: string, activity: string): Promise<void> {
 		const d = this.getDashboard(dashId);
 		d.activities = (d.activities ?? []).filter((a) => a !== activity);
+		if (d.lastActivity === activity) d.lastActivity = "";
 		await this.saveSettings();
 		this.refresh();
 	}
@@ -372,10 +374,16 @@ export default class StudyDashboardPlugin extends Plugin {
 		try {
 			const d = this.getDashboard(dashId);
 			await this.ensureSubject(dashId, subject);
-			d.lastSubject = subject.trim();
-			await this.saveSettings();
 			const chosenActivity = await this.ensureActivity(dashId, activity);
 			await this.store.start(dashId, subject.trim(), note.trim(), chosenActivity);
+			d.lastSubject = subject.trim();
+			d.lastActivity = chosenActivity;
+			try {
+				await this.saveSettings();
+			} catch (error) {
+				console.error(error);
+				new Notice("Session started, but the timer selections could not be saved.");
+			}
 		} catch (e) {
 			console.error(e);
 			new Notice("Could not start the session: " + (e as Error).message);

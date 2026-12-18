@@ -30,6 +30,8 @@ export interface DashboardInfo {
 	subjects: string[];
 	activities?: string[];
 	lastSubject: string;
+	/** Activity used for the last started session on this dashboard. */
+	lastActivity?: string;
 	/** Minutes needed in a day to count towards the streak. Falls back to the global setting. */
 	streakMinMinutes?: number;
 	/** Current recurring default for this dashboard; retained for older versions. */

@@ -1,0 +1,37 @@
+name: Publish Study Dashboard 1.8.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.8.1.yml']
+permissions:
+  contents: write
+concurrency: study-dashboard-release-1.8.1
+jobs:
+  release:
+    if: github.repository == 'tanishdt/study-dashboard' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Test and build the plugin
+        run: |
+          node -e 'const m=require("./manifest.json"); if(m.id!=="study-dashboard" || m.version!=="1.8.1") process.exit(1)'
+          npm ci
+          npm test
+          node scripts/test-pane-width.cjs
+          npm run build
+          test -s main.js && test -s styles.css
+          sha256sum -c <<'SUM'
+          5edc6aaa0cf0ce4a0d89f294c94852146f9e7c7c6872ed5c7de2932a2de23793  main.js
+          6c19ebd09f9f8c3d45fe12abf2df684b93b91c41e41827c1019288a2892fe879  manifest.json
+          ba0f52be4e946d88d114ab595b04d73af03c431c8014dffd525d04b73cc35039  styles.css
+          SUM
+      - name: Publish the BRAT-ready release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view 1.8.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          gh release create 1.8.1 main.js manifest.json styles.css --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Study Dashboard 1.8.1" --latest --notes "The timer remembers your last activity on each dashboard, including after reopening Obsidian. To clear it, select No activity. Existing session notes are unchanged."

@@ -79,7 +79,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 	private runningStart: Date | null = null;
 	private lastMinute = -1;
 	private draftSubject: string;
-	private draftActivity = "";
+	private draftActivity: string | undefined;
 	private draftNote = "";
 	private pending = 0;
 	private animate = true; // grow-in animation on the first draw only
@@ -513,9 +513,9 @@ export class DashboardBlock extends MarkdownRenderChild {
 			} else {
 				const subject = this.draftSubject;
 				const note = this.draftNote;
-				const activity = this.draftActivity;
+				const activity = this.draftActivity ?? dash.lastActivity ?? "";
 				this.draftNote = "";
-				this.draftActivity = "";
+				this.draftActivity = undefined;
 				void this.plugin.startSession(this.dashId, subject, note, activity);
 			}
 		});
@@ -543,7 +543,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 		this.renderSessionPicker(selectors, dash.subjects, "Subject", NO_SUBJECT,
 			() => this.draftSubject, (value) => { this.draftSubject = value; });
 		this.renderSessionPicker(selectors, dash.activities ?? [], "Activity", NO_ACTIVITY,
-			() => this.draftActivity, (value) => { this.draftActivity = value; });
+			() => this.draftActivity ?? dash.lastActivity ?? "", (value) => { this.draftActivity = value; });
 		const note = bottom.createEl("input", { type: "text", cls: "sd-input" });
 		note.placeholder = "Note (optional)";
 		note.value = this.draftNote;

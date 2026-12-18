@@ -459,7 +459,7 @@ MIT licensed. Made by [Tanish Vijay](https://www.tanish.digital/).
 
 ### Log what you studied
 
-The optional **Activity** dropdown sits directly below **Subject** in the timer. Type an activity such as “Watched lectures” or “Solved questions” and choose **Add**, then start the timer. Your activities are reused across subjects on that dashboard. You can also add or remove the choices under **Settings → Study Dashboard → Activities** for the dashboard. Removing a choice does not edit old sessions.
+The optional **Activity** dropdown sits directly below **Subject** in the timer. Type an activity such as “Watched lectures” or “Solved questions” and choose **Add**, then start the timer. Your activities are reused across subjects on that dashboard. The last activity used stays selected for the next session, even after reopening the note or Obsidian. Switch activities in the dropdown or choose **No activity** to clear it. You can also add or remove the choices under **Settings → Study Dashboard → Activities** for the dashboard. Removing a choice does not edit old sessions.
 
 Activity is shown with the saved session and can be changed in **Edit session**. It is available in the Data view and CSV export. Old sessions remain unchanged and show no activity unless you add one.
 
