@@ -6,7 +6,7 @@
 - **Works everywhere Obsidian does:** desktop, tablet and phone, light and dark themes.
 - **As many dashboards as you like.** One per exam, course or project (CFA, CA Finals, Languages...). Each keeps its own sessions, subjects, tasks and goal.
 - **Your data stays yours.** Every session is a plain Markdown note in your vault. The plugin makes no network requests.
-- **Updates improve your dashboards automatically.** The dashboard is drawn by the plugin, and your session notes are never rewritten.
+- **Updates improve all-in-one dashboards automatically.** If you use separate blocks, run **Update custom dashboard (add missing blocks)** to add new cards. Updates do not rewrite your session notes.
 
 Jump to [Installation](#installation) (BRAT is the recommended way) or read on for a tour.
 
@@ -40,7 +40,7 @@ The top card is where you log time.
 - Type a task and press **Enter** or **Add**. Use **Details** to include an optional subject from this dashboard, a due date, or notes.
 - Check tasks off and switch between **Open**, **Done**, and **All**. On **Done**, uncheck a task to reopen it. Open tasks with due dates sort first, earliest first.
 - Select a task’s title to edit it. The trash action asks before deleting it.
-- Tasks are saved in this plugin’s local data for each dashboard, separate from your study-session notes. Completing a task never logs time. Back up the plugin’s data with your vault if you want to keep the task list.
+- Tasks and their notes are saved per dashboard in the plugin’s `data.json`, not as individual Markdown notes. Completing a task never logs time. Include this file when backing up or moving your task list.
 - Existing all-in-one dashboards get the card automatically. For separate blocks, run **Update custom dashboard (add missing blocks)** or add a `study-tasks` block with the matching dashboard ID.
 
 ### See your trend and what you spent time on
@@ -285,7 +285,7 @@ SORT start DESC
 
 - edit the data by hand. The dashboard reads it again as soon as you save.
 
-The only things stored outside your notes are plugin settings and the subject list for each dashboard (in the plugin's own `data.json`).
+The study-session records are Markdown notes. Study tasks (including their notes and completion status), reusable subject and activity options, and dashboard settings are stored separately in the plugin’s `data.json` (`.obsidian/plugins/study-dashboard/data.json` with the default configuration folder). To back up or move your task lists, include that file as well as your session notes.
 
 ---
 
@@ -334,7 +334,7 @@ Yes: start a session, then press the pencil and set the real date and start/end 
 Subject colors are chosen automatically and consistently from their names. Theme colors follow your Obsidian theme. If you want to customize further, every element has a class starting with `sd-`, so you can target it with a CSS snippet.
 
 **Will deleting the plugin delete my data?**
-No. Your sessions are normal notes in your vault and stay there.
+Your session notes stay in your vault. Before uninstalling or removing the plugin folder, back up its `data.json` if you want to keep tasks and dashboard settings.
 
 ---
 
