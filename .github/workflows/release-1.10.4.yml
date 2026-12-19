@@ -1,0 +1,37 @@
+name: Publish Study Log 1.10.4
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.10.4.yml']
+permissions:
+  contents: write
+concurrency: study-dashboard-release-1.10.4
+jobs:
+  release:
+    if: github.repository == 'tanishdt/study-dashboard' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Test and build the plugin
+        run: |
+          node -e 'const m=require("./manifest.json"); if(m.id!=="study-dashboard" || m.version!=="1.10.4") process.exit(1)'
+          npm ci
+          npm test
+          node scripts/test-pane-width.cjs
+          npm run build
+          test -s main.js && test -s styles.css
+          sha256sum -c <<'SUM'
+          3a9ba8446512b522f07bd7fa6c83d77d6ad4a568a7c5138e440918ae3a319f73  main.js
+          9f2dfba719f1b63357b7d704df136fb6c8b495552da129e8926ed111e82c33b8  manifest.json
+          ca6a057628389b9cc736aa9c00ebbcc8517cd99cba26440c5cd81368c0c4a4ec  styles.css
+          SUM
+      - name: Publish the BRAT-ready release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view 1.10.4 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          gh release create 1.10.4 main.js manifest.json styles.css --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Study Log 1.10.4" --latest --notes "Study Dashboard is now Study Log. Update through your existing BRAT installation. Plugin ID, Markdown blocks, command IDs, sessions and saved settings are unchanged."

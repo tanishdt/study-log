@@ -71,7 +71,7 @@ export default class StudyDashboardPlugin extends Plugin {
 
 		this.addCommand({
 			id: "create-dashboard",
-			name: "Create study dashboard",
+			name: "Create study log",
 			callback: () => this.createDashboardFlow(),
 		});
 		this.addCommand({
@@ -175,7 +175,7 @@ export default class StudyDashboardPlugin extends Plugin {
 				await this.saveSettings();
 			} catch {
 				dash.tasks = before;
-				new Notice("Study Dashboard couldn't save the task change. Please try again.");
+				new Notice("Study Log couldn't save the task change. Please try again.");
 				this.refresh();
 				return false;
 			}
@@ -280,7 +280,7 @@ export default class StudyDashboardPlugin extends Plugin {
 		if (!id) {
 			el.createDiv({
 				cls: "sd-empty",
-				text: "Study Dashboard: this block has no dashboard id. Run the command “Create study dashboard”.",
+				text: "Study Log: this block has no dashboard id. Run the command “Create study log”.",
 			});
 			return;
 		}
@@ -505,7 +505,7 @@ export default class StudyDashboardPlugin extends Plugin {
 	private pickDashboard(run: (d: DashboardInfo) => void): void {
 		const list = Object.values(this.settings.dashboards);
 		if (list.length === 0) {
-			new Notice("No study dashboards yet. Run “Create study dashboard” first.");
+			new Notice("No study dashboards yet. Run “Create study log” first.");
 		} else if (list.length === 1) {
 			run(list[0]);
 		} else {
@@ -517,8 +517,8 @@ export default class StudyDashboardPlugin extends Plugin {
 
 	private createDashboardFlow(): void {
 		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-		const suggested = view?.file ? view.file.basename : "Study Dashboard";
-		new PromptModal(this.app, "Create study dashboard", "Dashboard name", suggested, "Create", (name) => {
+		const suggested = view?.file ? view.file.basename : "Study Log";
+		new PromptModal(this.app, "Create study log", "Dashboard name", suggested, "Create", (name) => {
 			void this.createDashboard(name);
 		}).open();
 	}
@@ -544,7 +544,7 @@ export default class StudyDashboardPlugin extends Plugin {
 				await this.app.workspace.getLeaf(false).openFile(file);
 			}
 			this.refresh();
-			new Notice(`Study dashboard “${name}” created.`);
+			new Notice(`Study log “${name}” created.`);
 		} catch (e) {
 			console.error(e);
 			new Notice("Could not create the dashboard: " + (e as Error).message);
@@ -552,7 +552,7 @@ export default class StudyDashboardPlugin extends Plugin {
 	}
 
 	private async freeNotePath(name: string): Promise<string> {
-		const clean = name.replace(/[\\/:*?"<>|#^[\]]/g, "").trim() || "Study Dashboard";
+		const clean = name.replace(/[\\/:*?"<>|#^[\]]/g, "").trim() || "Study Log";
 		let path = normalizePath(`${clean}.md`);
 		let i = 2;
 		while (this.app.vault.getAbstractFileByPath(path)) path = normalizePath(`${clean} ${i++}.md`);

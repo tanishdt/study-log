@@ -93,7 +93,7 @@ export class StudySettingTab extends PluginSettingTab {
 		if (dashboards.length === 0) {
 			containerEl.createEl("p", {
 				cls: "setting-item-description",
-				text: "None yet. Open a note and run the command “Create study dashboard”.",
+				text: "None yet. Open a note and run the command “Create study log”.",
 			});
 		}
 		for (const d of dashboards) {

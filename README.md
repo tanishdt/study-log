@@ -1,6 +1,6 @@
-# Study Dashboard for Obsidian
+# Study Log for Obsidian
 
-**A study-time tracker that lives inside your Obsidian vault.** Press play when you start studying, press stop when you finish. Study Dashboard turns those sessions into a colorful dashboard with a daily goal, streak, graphs, a breakdown by subject and activity, a full history, and a study to-do list, all inside a normal note.
+**A study-time tracker that lives inside your Obsidian vault.** Press play when you start studying, press stop when you finish. Study Log turns those sessions into a colorful dashboard with a daily goal, streak, graphs, a breakdown by subject and activity, a full history, and a study to-do list, all inside a normal note.
 
 - **One plugin, nothing else to install.** No Dataview, no templates, no accounts.
 - **Works everywhere Obsidian does:** desktop, tablet and phone, light and dark themes.
@@ -16,7 +16,9 @@ For a concrete setup, see [how to track study hours by subject](https://tools.ta
 
 ## Latest release
 
-[1.10.1](https://github.com/tanishdt/study-dashboard/releases/tag/1.10.1)
+**Study Dashboard is now Study Log.** Existing users can update in BRAT using the same repository. The plugin ID, installation folder, Markdown block names, and saved study data are unchanged.
+
+[1.10.4](https://github.com/tanishdt/study-dashboard/releases/tag/1.10.4)
 
 **Subject + activity** shows only named activities under each subject. Untagged time still counts toward the subject total.
 
@@ -168,15 +170,15 @@ Create as many dashboards as you want, for example *CFA*, *CA Finals* and *Langu
 - its own folder of sessions (`Study Logs/<dashboard id>/`),
 - its own subject list, colors and statistics.
 
-They never mix. To add another, open a new note and run **Create study dashboard** again.
+They never mix. To add another, open a new note and run **Create study log** again.
 
-You can see all dashboards, manage their subjects, or make the plugin forget one under **Settings → Study Dashboard**. Forgetting a dashboard does **not** delete its session notes.
+You can see all dashboards, manage their subjects, or make the plugin forget one under **Settings → Study Log**. Forgetting a dashboard does **not** delete its session notes.
 
 ---
 
 ### Settings
 
-Open **Settings → Community plugins → Study Dashboard**.
+Open **Settings → Community plugins → Study Log**.
 
 | Setting | What it does | Default |
 | --- | --- | --- |
@@ -196,7 +198,7 @@ Open the command palette (Ctrl/Cmd + P) and search for the command name.
 
 | Command | What it does |
 | --- | --- |
-| **Create study dashboard** | Asks for a name and inserts a dashboard into the current note (or creates a note if none is open). |
+| **Create study log** | Asks for a name and inserts a dashboard into the current note (or creates a note if none is open). |
 | **Start or stop study session** | Starts or stops a session without opening the dashboard. If you have several dashboards, you pick one. Starting this way reuses the last subject. Great for a hotkey or the mobile toolbar. |
 | **Convert dashboard to custom blocks** | Replaces the all-in-one dashboard in the current note with separate blocks you can rearrange. See below. |
 | **Update custom dashboard (add missing blocks)** | After an update adds a new block type, adds the missing ones at the end of your custom layout. |
@@ -315,7 +317,7 @@ The dashboard is drawn by the plugin, not stored in your note. When the plugin u
 ### FAQ and troubleshooting
 
 **The dashboard shows "no dashboard id in this block".**
-The block needs a line `id: something`. Run **Create study dashboard** to generate a valid one.
+The block needs a line `id: something`. Run **Create study log** to generate a valid one.
 
 **I pressed Start but nothing happened.**
 A session may already be running on this dashboard (possibly started on another device). Look for the green *running* badge in the session list, stop it, then start again.
@@ -397,7 +399,7 @@ The plugin works on Obsidian 1.4.0 or newer, on desktop and mobile.
 
 ### Recommended: install with BRAT
 
-[BRAT](https://github.com/TfTHacker/obsidian42-brat) installs plugins straight from GitHub and **keeps them updated automatically**, so you always get the latest Study Dashboard.
+[BRAT](https://github.com/TfTHacker/obsidian42-brat) installs plugins straight from GitHub and **keeps them updated automatically**, so you always get the latest Study Log.
 
 1. In Obsidian open **Settings → Community plugins**, turn off Restricted mode if asked, choose **Browse**, search for **BRAT** (*Obsidian42 - BRAT*), then **Install** and **Enable** it.
 2. Open the command palette (Ctrl/Cmd + P) and run **BRAT: Plugins: Add a beta plugin for testing**.
@@ -407,23 +409,23 @@ The plugin works on Obsidian 1.4.0 or newer, on desktop and mobile.
    https://github.com/tanishdt/study-dashboard
    ```
 
-4. Go to **Settings → Community plugins** and switch **Study Dashboard** on.
+4. Go to **Settings → Community plugins** and switch **Study Log** on.
 5. To get updates: BRAT checks on start-up. You can also run **BRAT: Check for updates to all beta plugins and UPDATE**.
 
 ### Manual install
 
 1. Download `main.js`, `manifest.json` and `styles.css` from the latest [release](../../releases).
 2. In your vault create the folder `.obsidian/plugins/study-dashboard/` and put the three files in it.
-3. Reload Obsidian, then enable **Study Dashboard** under **Settings → Community plugins**.
+3. Reload Obsidian, then enable **Study Log** under **Settings → Community plugins**.
 
 ### Community store
 
-Once the plugin is approved, you can also search for *Study Dashboard* under **Settings → Community plugins → Browse**.
+Once the plugin is approved, you can also search for *Study Log* under **Settings → Community plugins → Browse**.
 
 ### Your first session
 
 1. Create a new note, for example `CFA Dashboard`.
-2. Open the command palette and run **Study Dashboard: Create study dashboard**.
+2. Open the command palette and run **Study Log: Create study log**.
 3. Type a name and press **Create**. The dashboard appears in the note.
 4. Pick or type a subject, optionally add a note, and press the green **play** button. Press the red button when you are done.
 
@@ -473,7 +475,7 @@ MIT licensed. Made by [Tanish Vijay](https://www.tanish.digital/).
 
 ### Log what you studied
 
-The optional **Activity** dropdown sits directly below **Subject** in the timer. Type an activity such as “Watched lectures” or “Solved questions” and choose **Add**, then start the timer. Your activities are reused across subjects on that dashboard. The last activity used stays selected for the next session, even after reopening the note or Obsidian. Switch activities in the dropdown or choose **No activity** to clear it. You can also add or remove the choices under **Settings → Study Dashboard → Activities** for the dashboard. Removing a choice does not edit old sessions.
+The optional **Activity** dropdown sits directly below **Subject** in the timer. Type an activity such as “Watched lectures” or “Solved questions” and choose **Add**, then start the timer. Your activities are reused across subjects on that dashboard. The last activity used stays selected for the next session, even after reopening the note or Obsidian. Switch activities in the dropdown or choose **No activity** to clear it. You can also add or remove the choices under **Settings → Study Log → Activities** for the dashboard. Removing a choice does not edit old sessions.
 
 Activity is shown with the saved session and can be changed in **Edit session**. It is available in the Data view and CSV export. Old sessions remain unchanged and show no activity unless you add one.
 

@@ -1,6 +1,6 @@
 {
 	"name": "study-dashboard",
-	"version": "1.10.3",
+	"version": "1.10.4",
 	"description": "Obsidian plugin: study time-logging dashboards.",
 	"main": "main.js",
 	"scripts": {
