@@ -49,7 +49,7 @@ The top card is where you log time.
 
 ![Stacked study-time graph with a dashed goal line, next to the by-subject breakdown](docs/shot-graph.png)
 
-- The **Study time** graph shows the last 7, 14 or 30 days. Each bar is **stacked by subject** in that subject's color, and each dashed green mark shows the goal for that date, if recorded. The Y-axis shows hours and the 7- and 14-day views label every date. Use **Chart height** to make the plot taller or shorter; each dashboard remembers its setting. Hover (or tap) a bar for that day's details.
+- The **Study time** graph shows the last 7, 14 or 30 days. Each bar is **stacked by subject** in that subject's color, and each dashed green mark shows the goal for that date, if recorded. The Y-axis shows hours and the 7- and 14-day views label every date. The dotted **Average** line shows the average across the selected range, including days with no study time. Click **Goal** or **Average** in the legend to show or hide each line independently. Each dashboard remembers both choices. Use **Chart height** to make the plot taller or shorter; each dashboard remembers its setting. Hover (or tap) a bar for that day's details.
 - **Study breakdown** shows time by **Subject**, **Activity**, or **Subject + activity** (activities listed under each subject). Use the **Subject** and **Activity** filters separately or together to narrow the total. Switch between **Today** (the default), **Yesterday**, **Week**, **Month** and **All**. The gear opens subject management.
 - Both are interactive: click a bar or a subject and the session list below narrows to it (see [Filtering](#clicking-to-filter)).
 

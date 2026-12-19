@@ -1,4 +1,4 @@
-import { chartHeight } from "./chart";
+import { chartHeight, chartLines, type ChartLine, type ChartLines } from "./chart";
 import { heatBands, validHeatBands, type HeatBand } from "./heatmap";
 import {
 	MarkdownPostProcessorContext,
@@ -385,6 +385,25 @@ export default class StudyDashboardPlugin extends Plugin {
 	widthPct(dashId: string): number {
 		const v = this.settings.dashboards[dashId]?.widthPct ?? this.settings.dashboardWidthPct;
 		return Math.min(100, Math.max(50, Math.round(v)));
+	}
+
+	graphLines(dashId: string): ChartLines {
+		return chartLines(this.settings.dashboards[dashId]?.chartLines);
+	}
+
+	async setGraphLine(dashId: string, line: ChartLine, visible: boolean): Promise<void> {
+		const dash = this.getDashboard(dashId);
+		const next = { ...this.graphLines(dashId), [line]: visible };
+		const previous = dash.chartLines;
+		dash.chartLines = next;
+		try {
+			await this.saveSettings();
+		} catch (err) {
+			if (dash.chartLines === next) dash.chartLines = previous;
+			throw err;
+		} finally {
+			this.refresh();
+		}
 	}
 
 	graphHeight(dashId: string): number {

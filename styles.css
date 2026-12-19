@@ -506,12 +506,53 @@
 	color: var(--text-muted);
 	font-size: var(--font-ui-small);
 }
+/* Graph legend controls are independent; turning a line off does not alter the scale. */
+.sd-graph-options,
+.sd-graph-legend {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px 10px;
+}
+.sd-graph-options { margin-bottom: 12px; }
+.sd-graph-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 28px;
+	padding: 2px 7px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-normal);
+}
+.sd-graph-toggle[aria-pressed="false"] {
+	color: var(--text-muted);
+	background: transparent;
+}
+.sd-graph-toggle[aria-pressed="false"] .sd-graph-swatch { opacity: 0.4; }
+.sd-graph-swatch {
+	width: 20px;
+	border-top: 2px dotted var(--text-normal, currentColor);
+}
+.sd-graph-toggle-goal .sd-graph-swatch {
+	border-top-style: dashed;
+	border-top-color: hsl(var(--sd-green));
+}
+.sd-average-line {
+	position: absolute;
+	inset-inline: 0;
+	z-index: 2;
+	border-top: 2px dotted var(--text-normal, currentColor);
+	filter: drop-shadow(0 1px 0 var(--background-primary, white));
+	pointer-events: none;
+}
+.sd-plot.sd-hide-average .sd-average-line,
+.sd-plot.sd-hide-goal .sd-goal-line { display: none; }
+
 .sd-chart-height {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 6px;
-	margin-bottom: 12px;
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
 }

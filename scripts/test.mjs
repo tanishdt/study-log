@@ -44,6 +44,13 @@ const HOUR = 3600000;
 
 const chart = await load("chart");
 
+test("graph lines default on and saved choices are independent", () => {
+	assert.deepEqual(chart.chartLines(), { goal: true, average: true });
+	assert.deepEqual(chart.chartLines({ goal: false }), { goal: false, average: true });
+	assert.deepEqual(chart.chartLines({ average: false }), { goal: true, average: false });
+	assert.deepEqual(chart.chartLines({ goal: false, average: false }), { goal: false, average: false });
+});
+
 test("chart height defaults taller, clamps saved values, and uses slider steps", () => {
 	assert.equal(chart.chartHeight(undefined), 200);
 	assert.equal(chart.chartHeight(Number.NaN), 200);

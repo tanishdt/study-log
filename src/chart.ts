@@ -15,3 +15,10 @@ export function hoursAxis(peakMs: number): { maxMs: number; hours: number[] } {
 	const intervals = Math.ceil(peakHours / step);
 	return { maxMs: step * intervals * HOUR_MS, hours: Array.from({ length: intervals + 1 }, (_, i) => i * step) };
 }
+
+export type ChartLine = "goal" | "average";
+export type ChartLines = Record<ChartLine, boolean>;
+
+export function chartLines(saved?: Partial<ChartLines>): ChartLines {
+	return { goal: saved?.goal !== false, average: saved?.average !== false };
+}

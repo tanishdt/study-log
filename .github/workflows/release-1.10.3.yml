@@ -1,0 +1,37 @@
+name: Publish Study Dashboard 1.10.3
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.10.3.yml']
+permissions:
+  contents: write
+concurrency: study-dashboard-release-1.10.3
+jobs:
+  release:
+    if: github.repository == 'tanishdt/study-dashboard' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Test and build the plugin
+        run: |
+          node -e 'const m=require("./manifest.json"); if(m.id!=="study-dashboard" || m.version!=="1.10.3") process.exit(1)'
+          npm ci
+          npm test
+          node scripts/test-pane-width.cjs
+          npm run build
+          test -s main.js && test -s styles.css
+          sha256sum -c <<'SUM'
+          2a18cf84486b44582f1faa21af9f0214bc1baad38313ecbda8ac1085a53cdf14  main.js
+          e0397bfb0c2e87b72cd952f5420ba369c2d9fc6946b544ea33cda7ef646653b7  manifest.json
+          ca6a057628389b9cc736aa9c00ebbcc8517cd99cba26440c5cd81368c0c4a4ec  styles.css
+          SUM
+      - name: Publish the BRAT-ready release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view 1.10.3 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          gh release create 1.10.3 main.js manifest.json styles.css --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Study Dashboard 1.10.3" --latest --notes "Study time graph adds a dotted daily average for the selected period. The Goal and Average legend buttons independently show or hide their lines, with both choices saved per dashboard. Update through BRAT."

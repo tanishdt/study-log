@@ -1,4 +1,4 @@
-import { CHART_HEIGHT, hoursAxis } from "./chart";
+import { CHART_HEIGHT, hoursAxis, type ChartLine } from "./chart";
 import { bandLabel } from "./heatmap";
 import { applyDashboardWidth, watchDashboardWidth } from "./pane-width";
 import { MarkdownRenderChild, Notice, setIcon } from "obsidian";
@@ -361,6 +361,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 		const root = this.containerEl;
 		const before = this.editing ? this.sectionRects() : null;
 		const active = root.ownerDocument.activeElement as HTMLInputElement | null;
+		const graphLineFocus = active && root.contains(active) ? active.dataset.chartLine : undefined;
 		const chartFocus = active && root.contains(active) && active.classList.contains("sd-chart-height-input");
 		const taskFocus = active && root.contains(active) ? active.dataset.taskFocus : undefined;
 		const caret = taskFocus === "title" && active ? [active.selectionStart, active.selectionEnd] : null;
@@ -420,6 +421,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 					break;
 			}
 		}
+		if (graphLineFocus) root.querySelector<HTMLButtonElement>(`[data-chart-line="${graphLineFocus}"]`)?.focus({ preventScroll: true });
 		if (chartFocus) root.querySelector<HTMLInputElement>(".sd-chart-height-input")?.focus({ preventScroll: true });
 		if (taskFocus) {
 			const replacement = Array.from(root.querySelectorAll<HTMLElement>("[data-task-focus]"))
@@ -829,13 +831,14 @@ export class DashboardBlock extends MarkdownRenderChild {
 		const days = lastNDays(totals, n, now);
 		const goals = new Map(days.map((d) => [d.key, this.plugin.goalMinutes(this.dashId, d.key)]));
 		const { maxMs: max, hours } = hoursAxis(Math.max(0, ...days.map((d) => Math.max(d.ms, (goals.get(d.key) ?? 0) * 60000))));
-		const sum = days.reduce((a, d) => a + d.ms, 0);
+		const average = days.reduce((a, d) => a + d.ms, 0) / n;
+		const lineVisibility = this.plugin.graphLines(this.dashId);
 
 		const card = el.createDiv("sd-card");
 		const head = card.createDiv("sd-card-head");
 		const titleBox = head.createDiv();
 		titleBox.createDiv({ cls: "sd-card-title", text: "Study time" });
-		titleBox.createDiv({ cls: "sd-muted", text: `avg ${formatDuration(sum / n)} per day · last ${n} days` });
+		titleBox.createDiv({ cls: "sd-muted", text: `avg ${formatDuration(average)} per day · last ${n} days` });
 		const seg = head.createDiv("sd-seg");
 		for (const v of [7, 14, 30] as GraphDays[]) {
 			const b = seg.createEl("button", { text: `${v}d`, cls: this.graphDays === v ? "is-active" : "" });
@@ -859,10 +862,12 @@ export class DashboardBlock extends MarkdownRenderChild {
 		};
 		const defaultText = selectedDay
 			? describe(selectedDay)
-			: "Dashed marks show each day’s goal. Tap or hover a bar for details.";
+			: "Tap or hover a bar for daily details.";
 		const caption = card.createDiv({ cls: "sd-caption", text: defaultText });
 
-		const heightControl = card.createEl("label", { cls: "sd-chart-height" });
+		const options = card.createDiv("sd-graph-options");
+		const legend = options.createDiv({ cls: "sd-graph-legend", attr: { role: "group", "aria-label": "Chart lines" } });
+		const heightControl = options.createEl("label", { cls: "sd-chart-height" });
 		heightControl.createSpan({ text: "Chart height" });
 		const height = heightControl.createEl("input", { cls: "sd-chart-height-input", attr: {
 			type: "range", "aria-label": "Chart height", min: String(CHART_HEIGHT.min),
@@ -875,6 +880,32 @@ export class DashboardBlock extends MarkdownRenderChild {
 		const scroller = body.createDiv("sd-graph-scroll");
 		const columns = scroller.createDiv({ cls: n === 14 ? "sd-graph-columns sd-graph-all-days" : "sd-graph-columns" });
 		const plot = columns.createDiv("sd-plot");
+		for (const [line, title] of [["goal", "Goal"], ["average", "Average"]] as const satisfies readonly [ChartLine, string][]) {
+			const toggle = legend.createEl("button", {
+				cls: `sd-graph-toggle sd-graph-toggle-${line}`,
+				attr: {
+					type: "button", "aria-pressed": String(lineVisibility[line]), "data-chart-line": line,
+					"aria-label": title,
+					title: line === "goal" ? "Each date’s recorded goal" : `Daily average: ${formatDuration(average)} over all ${n} days`,
+				},
+			});
+			toggle.createSpan({ cls: "sd-graph-swatch", attr: { "aria-hidden": "true" } });
+			toggle.createSpan({ text: title });
+			const apply = (visible: boolean) => {
+				plot.toggleClass(`sd-hide-${line}`, !visible);
+				toggle.setAttribute("aria-pressed", String(visible));
+			};
+			apply(lineVisibility[line]);
+			toggle.addEventListener("click", () => {
+				const visible = toggle.getAttribute("aria-pressed") !== "true";
+				apply(visible);
+				void this.plugin.setGraphLine(this.dashId, line, visible).catch(() => new Notice("Could not save the chart line setting."));
+			});
+		}
+		const averageLine = plot.createDiv({ cls: "sd-average-line", attr: {
+			role: "img", "aria-label": `Daily average: ${formatDuration(average)}`,
+		} });
+		averageLine.style.bottom = `${average / max * 100}%`;
 		height.value = String(this.plugin.graphHeight(this.dashId));
 		const previewHeight = () => {
 			body.style.setProperty("--sd-chart-height", `${height.value}px`);
