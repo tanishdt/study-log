@@ -164,7 +164,8 @@ export function studyBreakdown(
 		if (filter.activity !== null && filter.activity !== activity) continue;
 		const ms = sessionMs(session, now);
 		const row = add(bins, mode === "activity" ? activity : subject, day, ms);
-		if (mode === "both") add(row.children, activity, day, ms);
+		// Untagged time still counts toward the subject total, without an empty activity row.
+		if (mode === "both" && session.activity?.trim()) add(row.children, activity, day, ms);
 	}
 	const rows = (map: Map<string, Bin>): BreakdownRow[] => [...map].map(([label, bin]) => ({
 		label,

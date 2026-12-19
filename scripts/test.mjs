@@ -564,9 +564,19 @@ test("combined view nests the activity totals and does not double-count", () => 
 	const rows = view("both");
 	assert.deepEqual(pairs(rows), [["Quant", 90], ["Ethics", 45]]);
 	assert.deepEqual(pairs(rows[0].children), [["Lectures", 60], ["Questions", 30]]);
-	assert.deepEqual(pairs(rows[1].children), [["Lectures", 30], ["No activity", 15]]);
+	assert.deepEqual(pairs(rows[1].children), [["Lectures", 30]]);
 	assert.equal(rows[1].sessions, 2);
-	for (const row of rows) assert.equal(row.children.reduce((sum, child) => sum + child.ms, 0), row.ms);
+	assert.equal(rows.reduce((sum, row) => sum + row.ms, 0) / 60000, 135);
+});
+
+test("subjects with only untagged time have no children, including under the no-activity filter", () => {
+	const readings = stats.studyBreakdown([
+		{ ...sess(D(2026, 12, 19, 10), D(2026, 12, 19, 10, 20), "Reading"), activity: "   " },
+		sess(D(2026, 12, 19, 10, 20), D(2026, 12, 19, 10, 35), "Reading"),
+	], breakdownDay, breakdownEnd, breakdownNow, "both", { subject: null, activity: null });
+	assert.deepEqual(pairs(readings), [["Reading", 35]]);
+	assert.deepEqual(readings[0].children, []);
+	assert.deepEqual(view("both", "Ethics", "No activity")[0].children, []);
 });
 
 test("subject and activity filters work independently and intersect", () => {

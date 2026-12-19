@@ -1,0 +1,37 @@
+name: Publish Study Dashboard 1.10.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.10.1.yml']
+permissions:
+  contents: write
+concurrency: study-dashboard-release-1.10.1
+jobs:
+  release:
+    if: github.repository == 'tanishdt/study-dashboard' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Test and build the plugin
+        run: |
+          node -e 'const m=require("./manifest.json"); if(m.id!=="study-dashboard" || m.version!=="1.10.1") process.exit(1)'
+          npm ci
+          npm test
+          node scripts/test-pane-width.cjs
+          npm run build
+          test -s main.js && test -s styles.css
+          sha256sum -c <<'SUM'
+          39fcbdc9089f4bf1f6f60feddcab04c593d1e03f792b243ec8908f645c43351c  main.js
+          af69f2ea26af7648e8ba76fc6c330f2d2f601e33bad5a81ce816153439a90ea8  manifest.json
+          ee5cdbe2e5141faae2ca3082db4d3ae159cf698e949dbea4bd2afcb790def17f  styles.css
+          SUM
+      - name: Publish the BRAT-ready release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view 1.10.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          gh release create 1.10.1 main.js manifest.json styles.css --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Study Dashboard 1.10.1" --latest --notes "In Subject + activity, hide untagged activity rows. Subjects still show all logged time; the Activity view and No activity filter are unchanged. Update through BRAT."

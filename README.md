@@ -16,7 +16,9 @@ For a concrete setup, see [how to track study hours by subject](https://tools.ta
 
 ## Latest release
 
-[1.10.0](https://github.com/tanishdt/study-dashboard/releases/tag/1.10.0)
+[1.10.1](https://github.com/tanishdt/study-dashboard/releases/tag/1.10.1)
+
+**Subject + activity** shows only named activities under each subject. Untagged time still counts toward the subject total.
 
 **Study tasks** adds a small to-do list directly below the timer. Add tasks with Enter, tick them off, or open **Details** to assign a subject, due date, or notes. Each dashboard has its own list.
 
@@ -368,7 +370,7 @@ Your session notes stay in your vault. Before uninstalling or removing the plugi
 
 - Choose **Subject** to see total time per subject or **Activity** to see total time per activity across all subjects.
 - Choose **Subject + activity** to see how each subject’s time splits across activities. For example, **Quant · 1h 30m** can show **Watched lectures · 1h** and **Solved questions · 30m** underneath. Each nested percentage is a share of that subject’s displayed time.
-- Narrow the card to a specific **Subject**, **Activity**, or both. The filtered total counts each matching session once. Earlier logs without an activity still count under **No activity**.
+- Narrow the card to a specific **Subject**, **Activity**, or both. The filtered total counts each matching session once. Untagged sessions still count toward subject totals. **Subject + activity** does not show a separate row for them; the **Activity** view and the **No activity** filter still help you find untagged time.
 - Switch between **Today**, **Yesterday**, **Week**, **Month** and **All**. Daily views show session counts, and longer ranges show days studied. Existing session notes are unchanged.
 - Click a subject row to filter the separate session list; click again to clear. The gear opens subject management.
 
