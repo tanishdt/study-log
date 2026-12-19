@@ -506,9 +506,65 @@
 	color: var(--text-muted);
 	font-size: var(--font-ui-small);
 }
+.sd-chart-height {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 12px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+.sd-chart-height-input {
+	width: clamp(75px, 25%, 140px);
+	accent-color: var(--interactive-accent);
+}
+.sd-chart-height-value {
+	min-width: 5ch;
+	font-variant-numeric: tabular-nums;
+}
+.sd-session-average {
+	margin-top: 4px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-variant-numeric: tabular-nums;
+}
+.sd-graph-body {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 7px;
+}
+.sd-graph-axis,
 .sd-plot {
 	position: relative;
-	height: 130px;
+	height: var(--sd-chart-height, 200px);
+}
+.sd-graph-axis {
+	min-width: 3.5ch;
+	font-variant-numeric: tabular-nums;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+.sd-graph-tick {
+	position: absolute;
+	right: 0;
+	transform: translateY(50%);
+	white-space: nowrap;
+}
+.sd-graph-scroll {
+	overflow-x: auto;
+	/* Keep the horizontal scrollbar and all day labels inside the card. */
+	padding-block: 1px 2px;
+	margin-block: -1px -2px;
+}
+.sd-graph-all-days {
+	min-width: 252px;
+}
+.sd-graph-gridline {
+	position: absolute;
+	inset-inline: 0;
+	border-top: 1px solid var(--background-modifier-border);
+	pointer-events: none;
 }
 .sd-bars {
 	display: grid;
@@ -547,7 +603,7 @@
 }
 .sd-seg-part {
 	flex-basis: 0;
-	min-height: 2px;
+	min-height: 0;
 }
 .sd-anim .sd-stack {
 	animation: sd-grow 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -915,9 +971,6 @@
 	}
 	.sd-clock {
 		font-size: 2rem;
-	}
-	.sd-plot {
-		height: 104px;
 	}
 	.sd-bars,
 	.sd-labels {

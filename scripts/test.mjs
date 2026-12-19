@@ -42,6 +42,34 @@ const D = (y, m, d, h = 0, mi = 0, s = 0) => new Date(y, m - 1, d, h, mi, s);
 const sess = (start, end, subject = "") => ({ start, end, subject, session: 1, note: "" });
 const HOUR = 3600000;
 
+const chart = await load("chart");
+
+test("chart height defaults taller, clamps saved values, and uses slider steps", () => {
+	assert.equal(chart.chartHeight(undefined), 200);
+	assert.equal(chart.chartHeight(Number.NaN), 200);
+	assert.equal(chart.chartHeight(-5), 100);
+	assert.equal(chart.chartHeight(900), 420);
+	assert.equal(chart.chartHeight(267), 270);
+});
+
+test("hours axis shows whole-hour ticks and covers the longest day or goal", () => {
+	assert.deepEqual(chart.hoursAxis(0), { maxMs: HOUR, hours: [0, 1] });
+	assert.deepEqual(chart.hoursAxis(10 * HOUR), { maxMs: 12 * HOUR, hours: [0, 3, 6, 9, 12] });
+	assert.deepEqual(chart.hoursAxis(4.5 * HOUR), { maxMs: 6 * HOUR, hours: [0, 2, 4, 6] });
+	assert.equal(chart.hoursAxis(25 * HOUR).maxMs >= 25 * HOUR, true);
+});
+
+test("today's average uses only completed sessions that started today", () => {
+	const now = D(2026, 12, 9, 16);
+	const first = sess(D(2026, 12, 9, 9), D(2026, 12, 9, 10));
+	const second = sess(D(2026, 12, 9, 12), D(2026, 12, 9, 12, 30));
+	const running = sess(D(2026, 12, 9, 15), null);
+	const overnight = sess(D(2026, 12, 8, 23), D(2026, 12, 9, 2));
+	const futureEnd = sess(D(2026, 12, 9, 15), D(2026, 12, 9, 17));
+	assert.deepEqual(stats.completedSessionAverage([first, second, running, overnight, futureEnd], now), { count: 2, ms: 45 * 60_000 });
+	assert.deepEqual(stats.completedSessionAverage([running, overnight], now), { count: 0, ms: 0 });
+});
+
 test("stamp round trip is local and exact", () => {
 	const d = D(2026, 12, 9, 18, 30, 15);
 	assert.equal(stats.localStamp(d), "2026-12-09T18:30:15");

@@ -49,6 +49,18 @@ export function sessionMs(s: Pick<Session, "start" | "end">, now: Date): number 
 	return Math.max(0, (s.end ?? now).getTime() - s.start.getTime());
 }
 
+/** Completed sessions assigned to the local day they started, like the daily totals. */
+export function completedSessionAverage(sessions: Pick<Session, "start" | "end">[], now: Date): { count: number; ms: number } {
+	const today = dayKey(now);
+	let count = 0, total = 0;
+	for (const s of sessions) {
+		if (!s.end || dayKey(s.start) !== today || !(s.end > s.start) || s.end > now) continue;
+		count++;
+		total += sessionMs(s, now);
+	}
+	return { count, ms: count ? total / count : 0 };
+}
+
 /** Total milliseconds per local day. A session counts on the day it started. */
 export function totalsByDay(sessions: S[], now: Date): Map<string, number> {
 	const totals = new Map<string, number>();

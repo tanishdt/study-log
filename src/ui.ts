@@ -1,6 +1,7 @@
+import { CHART_HEIGHT, hoursAxis } from "./chart";
 import { bandLabel } from "./heatmap";
 import { applyDashboardWidth, watchDashboardWidth } from "./pane-width";
-import { MarkdownRenderChild, setIcon } from "obsidian";
+import { MarkdownRenderChild, Notice, setIcon } from "obsidian";
 import type StudyDashboardPlugin from "./main";
 import type { Layout, Section, Session, StudyTask } from "./types";
 import { NO_ACTIVITY, NO_SUBJECT } from "./types";
@@ -13,6 +14,7 @@ import {
 	formatClock,
 	formatDuration,
 	dailyGoalProgress,
+	completedSessionAverage,
 	labelColor,
 	lastNDays,
 	loggedDayStats,
@@ -359,6 +361,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 		const root = this.containerEl;
 		const before = this.editing ? this.sectionRects() : null;
 		const active = root.ownerDocument.activeElement as HTMLInputElement | null;
+		const chartFocus = active && root.contains(active) && active.classList.contains("sd-chart-height-input");
 		const taskFocus = active && root.contains(active) ? active.dataset.taskFocus : undefined;
 		const caret = taskFocus === "title" && active ? [active.selectionStart, active.selectionEnd] : null;
 		root.empty();
@@ -417,6 +420,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 					break;
 			}
 		}
+		if (chartFocus) root.querySelector<HTMLInputElement>(".sd-chart-height-input")?.focus({ preventScroll: true });
 		if (taskFocus) {
 			const replacement = Array.from(root.querySelectorAll<HTMLElement>("[data-task-focus]"))
 				.find((el) => el.dataset.taskFocus === taskFocus) ?? root.querySelector<HTMLElement>('[data-task-focus="title"]');
@@ -513,6 +517,16 @@ export class DashboardBlock extends MarkdownRenderChild {
 			text: goalMs > 0 ? `Goal · ${goalLabel(goalMs / 60000)} today` : "Goal options",
 		});
 		goalLink.addEventListener("click", () => new StudyGoalModal(this.plugin, this.dashId).open());
+
+		const average = completedSessionAverage(all, now);
+		const averageText = average.count ? formatDuration(average.ms) : "—";
+		text.createDiv({
+			cls: "sd-session-average",
+			text: `Avg session today · ${averageText}`,
+			attr: { title: average.count
+				? `Based on ${average.count} completed session${average.count === 1 ? "" : "s"} started today.`
+				: "No completed sessions started today." },
+		});
 
 		// right: compact clock + round button
 		const side = top.createDiv("sd-hero-side");
@@ -814,7 +828,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 		const perDay = daySubjectMs(all, now);
 		const days = lastNDays(totals, n, now);
 		const goals = new Map(days.map((d) => [d.key, this.plugin.goalMinutes(this.dashId, d.key)]));
-		const max = Math.max(1, ...days.map((d) => Math.max(d.ms, (goals.get(d.key) ?? 0) * 60000)));
+		const { maxMs: max, hours } = hoursAxis(Math.max(0, ...days.map((d) => Math.max(d.ms, (goals.get(d.key) ?? 0) * 60000))));
 		const sum = days.reduce((a, d) => a + d.ms, 0);
 
 		const card = el.createDiv("sd-card");
@@ -848,7 +862,39 @@ export class DashboardBlock extends MarkdownRenderChild {
 			: "Dashed marks show each day’s goal. Tap or hover a bar for details.";
 		const caption = card.createDiv({ cls: "sd-caption", text: defaultText });
 
-		const plot = card.createDiv("sd-plot");
+		const heightControl = card.createEl("label", { cls: "sd-chart-height" });
+		heightControl.createSpan({ text: "Chart height" });
+		const height = heightControl.createEl("input", { cls: "sd-chart-height-input", attr: {
+			type: "range", "aria-label": "Chart height", min: String(CHART_HEIGHT.min),
+			max: String(CHART_HEIGHT.max), step: String(CHART_HEIGHT.step),
+		} });
+		const heightText = heightControl.createSpan({ cls: "sd-chart-height-value", attr: { "aria-hidden": "true" } });
+
+		const body = card.createDiv("sd-graph-body");
+		const axis = body.createDiv({ cls: "sd-graph-axis", attr: { "aria-label": "Study time in hours" } });
+		const scroller = body.createDiv("sd-graph-scroll");
+		const columns = scroller.createDiv({ cls: n === 14 ? "sd-graph-columns sd-graph-all-days" : "sd-graph-columns" });
+		const plot = columns.createDiv("sd-plot");
+		height.value = String(this.plugin.graphHeight(this.dashId));
+		const previewHeight = () => {
+			body.style.setProperty("--sd-chart-height", `${height.value}px`);
+			heightText.setText(`${height.value} px`);
+			height.setAttribute("aria-valuetext", `${height.value} pixels`);
+		};
+		previewHeight();
+		height.addEventListener("input", previewHeight);
+		height.addEventListener("change", () => {
+			void this.plugin.setGraphHeight(this.dashId, height.valueAsNumber).catch(() => {
+				new Notice("Could not save the chart height.");
+			});
+		});
+		for (const h of hours) {
+			const pos = `${(h * 3_600_000 / max) * 100}%`;
+			const tick = axis.createDiv({ cls: "sd-graph-tick", text: `${h}h` });
+			tick.style.bottom = pos;
+			const line = plot.createDiv({ cls: "sd-graph-gridline", attr: { "aria-hidden": "true" } });
+			line.style.bottom = pos;
+		}
 		const bars = plot.createDiv({ cls: "sd-bars" + (selectedDay ? " has-sel" : "") });
 		bars.style.setProperty("--n", String(n));
 
@@ -859,7 +905,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 			});
 			if (d.ms > 0) {
 				const stack = col.createDiv("sd-stack");
-				stack.style.height = `${Math.max(3, (d.ms / max) * 100)}%`;
+				stack.style.height = `${(d.ms / max) * 100}%`;
 				const parts = [...(perDay.get(d.key) ?? new Map<string, number>()).entries()].sort(
 					(a, b) => b[1] - a[1]
 				);
@@ -885,11 +931,13 @@ export class DashboardBlock extends MarkdownRenderChild {
 				}
 			});
 			col.addEventListener("mouseenter", () => caption.setText(describe(d.key)));
+			col.addEventListener("focus", () => caption.setText(describe(d.key)));
+			col.addEventListener("blur", () => caption.setText(defaultText));
 		}
 		bars.addEventListener("mouseleave", () => caption.setText(defaultText));
 
-		const step = n === 7 ? 1 : n === 14 ? 2 : 5;
-		const labels = card.createDiv("sd-labels");
+		const step = n === 30 ? 5 : 1;
+		const labels = columns.createDiv({ cls: "sd-labels", attr: { "aria-hidden": "true" } });
 		labels.style.setProperty("--n", String(n));
 		days.forEach((d, i) => {
 			const l = labels.createDiv({ cls: "sd-lbl" + (d.key === dayKey(now) ? " is-today" : "") });

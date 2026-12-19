@@ -51,6 +51,8 @@ export interface DashboardInfo {
 	defaultGoalHistory?: Record<string, number>;
 	goalsByDay?: Record<string, number>;
 	heatmapBands?: HeatBand[];
+	/** Saved plot height for the study time graph, in pixels. */
+	chartHeightPx?: number;
 	/** How much of the window the dashboard uses on wide screens (50 to 100). */
 	widthPct?: number;
 	/** Custom arrangement of the all-in-one dashboard. Missing = default layout. */

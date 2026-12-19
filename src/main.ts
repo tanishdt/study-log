@@ -1,3 +1,4 @@
+import { chartHeight } from "./chart";
 import { heatBands, validHeatBands, type HeatBand } from "./heatmap";
 import {
 	MarkdownPostProcessorContext,
@@ -384,6 +385,18 @@ export default class StudyDashboardPlugin extends Plugin {
 	widthPct(dashId: string): number {
 		const v = this.settings.dashboards[dashId]?.widthPct ?? this.settings.dashboardWidthPct;
 		return Math.min(100, Math.max(50, Math.round(v)));
+	}
+
+	graphHeight(dashId: string): number {
+		return chartHeight(this.settings.dashboards[dashId]?.chartHeightPx);
+	}
+
+	async setGraphHeight(dashId: string, px: number): Promise<void> {
+		const height = chartHeight(px);
+		if (height === this.graphHeight(dashId)) return;
+		this.getDashboard(dashId).chartHeightPx = height;
+		await this.saveSettings();
+		this.refresh();
 	}
 
 	async setWidthPct(dashId: string, pct: number): Promise<void> {

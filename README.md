@@ -49,7 +49,7 @@ The top card is where you log time.
 
 ![Stacked study-time graph with a dashed goal line, next to the by-subject breakdown](docs/shot-graph.png)
 
-- The **Study time** graph shows the last 7, 14 or 30 days. Each bar is **stacked by subject** in that subject's color, and each dashed green mark shows the goal for that date, if recorded. Hover (or tap) a bar for that day's details.
+- The **Study time** graph shows the last 7, 14 or 30 days. Each bar is **stacked by subject** in that subject's color, and each dashed green mark shows the goal for that date, if recorded. The Y-axis shows hours and the 7- and 14-day views label every date. Use **Chart height** to make the plot taller or shorter; each dashboard remembers its setting. Hover (or tap) a bar for that day's details.
 - **Study breakdown** shows time by **Subject**, **Activity**, or **Subject + activity** (activities listed under each subject). Use the **Subject** and **Activity** filters separately or together to narrow the total. Switch between **Today** (the default), **Yesterday**, **Week**, **Month** and **All**. The gear opens subject management.
 - Both are interactive: click a bar or a subject and the session list below narrows to it (see [Filtering](#clicking-to-filter)).
 
@@ -343,6 +343,8 @@ Your session notes stay in your vault. Before uninstalling or removing the plugi
 ### What each part of the dashboard does
 
 #### Header card: goal ring, greeting, timer and play button
+
+**Avg session today** shows the average length of completed sessions that started today. A running session does not enter the average until you stop it.
 
 - The **ring** (top left) shows **today's studied time as a percentage of your daily goal**. With a goal of 2 hours, 1 hour studied reads 50%, and 2 hours or more reads 100% and turns green. It only counts today, so it starts again at 0% every morning (a session counts for the day it started). It shows 0% when nothing is logged yet today, even if you studied a lot yesterday. Hover it to see the exact time, for example "1h 05m of 2h studied today".
 - **Click the ring or Goal** to pick **Today’s goal** (one day only) or **Default goal** (recurring, starting today). Both take hours; `7.5` means 7 hours 30 minutes, and `0` turns the selected goal off. Changing the default preserves earlier days and date-specific goals.
