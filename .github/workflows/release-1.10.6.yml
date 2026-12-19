@@ -1,0 +1,37 @@
+name: Publish Study Log 1.10.6
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.10.6.yml']
+permissions:
+  contents: write
+concurrency: study-dashboard-release-1.10.6
+jobs:
+  release:
+    if: github.repository_id == '1490390315' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Test and build the plugin
+        run: |
+          node -e 'const m=require("./manifest.json"); if(m.id!=="study-dashboard" || m.version!=="1.10.6") process.exit(1)'
+          npm ci
+          npm test
+          node scripts/test-pane-width.cjs
+          npm run build
+          test -s main.js && test -s styles.css
+          sha256sum -c <<'SUM'
+          1d70cb3cdde4798ee4c991e4c231924d4efe2c366c4402be7b08dd1c0313fd86  main.js
+          ba690f8e3be9119784d0437e31b781c1ccb2438b0d2d963b2c73a6ea6a614e5f  manifest.json
+          bdb424cd7a6104f4a6f715db3c45157e356193b628ff9ff6e2cea8fc3ea5c883  styles.css
+          SUM
+      - name: Publish the BRAT-ready release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view 1.10.6 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          gh release create 1.10.6 main.js manifest.json styles.css --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Study Log 1.10.6" --latest --notes "Study Log now updates the old default title in Obsidian and migrates recognized legacy vault names without overwriting conflicts. The timer greeting supports a saved name and an always-visible pencil. The plugin ID and install folder are unchanged. Use tanishdt/study-log in BRAT."

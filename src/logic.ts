@@ -2,6 +2,37 @@ import type { Layout, Section, Session } from "./types";
 import { ALL_SECTIONS } from "./types";
 import { dayKey, localStamp, timeKey } from "./stats";
 
+/** Migrate the old shipped title only; IDs, file paths and custom names keep their meaning. */
+export function studyLogTitle(name: string): string {
+	return /^(study dashboard|study-dashboard)$/i.test(name.trim()) ? "Study Log" : name;
+}
+
+export function studyLogPathName(name: string): string {
+	return /^(study dashboard|study-dashboard)$/i.test(name) ? "Study Log"
+		: name.replace(/^study-dashboard(?=-\d+$)/, "study-log");
+}
+
+export function studyLogSessionAlias(id: string, knownIds: readonly string[]): string {
+	const next = id.replace(/^study-dashboard(?=$|-\d+$)/, "study-log");
+	return next !== id && !knownIds.includes(next) ? next : id;
+}
+
+export function resolveStudyLogSessionId(id: string, knownIds: readonly string[]): string {
+	if (knownIds.includes(id)) return id;
+	return knownIds.find((old) => studyLogSessionAlias(old, knownIds) === id) ?? id;
+}
+
+/** Rewrite only the exact fences Study Log emitted, retaining IDs and unrelated Markdown. */
+export function rebrandStudyLogNote(text: string, knownIds: readonly string[]): string {
+	const old = /^(`{3})study-dashboard([ \t]*)(\r?\n[ \t]*id[ \t]*:[ \t]*["']?([A-Za-z0-9_-]+)["']?[ \t]*\r?\n`{3})(?=[ \t]*\r?$)/gm;
+	return text.replace(old, (whole, fence: string, spaces: string, body: string, id: string) =>
+		knownIds.includes(id) ? `${fence}study-log${spaces}${body}` : whole);
+}
+
+export function greetingName(value: unknown): string {
+	return typeof value === "string" ? value.trim().slice(0, 80) : "";
+}
+
 export interface EditInput {
 	date: string; // YYYY-MM-DD
 	startTime: string; // HH:MM
@@ -128,10 +159,10 @@ export function parseId(source: string): string | null {
 	return m ? m[1] : null;
 }
 
-/** Replace every `study-dashboard` block with separate blocks. */
+/** Replace both legacy and current all-in-one blocks with separate blocks. */
 export function convertToCustom(text: string): { text: string; count: number } {
 	let count = 0;
-	const out = text.replace(/```study-dashboard[ \t]*\n([\s\S]*?)```/g, (whole, body: string) => {
+	const out = text.replace(/```study-(?:dashboard|log)[ \t]*\n([\s\S]*?)```/g, (whole, body: string) => {
 		const id = parseId(body);
 		if (!id) return whole;
 		count++;

@@ -22,7 +22,7 @@ export class PromptModal extends Modal {
 	onOpen(): void {
 		this.titleEl.setText(this.heading);
 		let value = this.initial;
-		const input = this.contentEl.createEl("input", { type: "text", cls: "sd-input" });
+		const input = this.contentEl.createEl("input", { type: "text", cls: "sd-input", attr: { "aria-label": this.placeholder } });
 		input.value = this.initial;
 		input.placeholder = this.placeholder;
 		input.addEventListener("input", () => (value = input.value));
@@ -433,7 +433,7 @@ export class EditSessionModal extends Modal {
 export class DashboardPicker extends FuzzySuggestModal<DashboardInfo> {
 	constructor(app: App, private items: DashboardInfo[], private onPick: (d: DashboardInfo) => void) {
 		super(app);
-		this.setPlaceholder("Choose a study dashboard");
+		this.setPlaceholder("Choose a study log");
 	}
 
 	getItems(): DashboardInfo[] {

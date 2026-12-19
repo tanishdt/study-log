@@ -66,6 +66,8 @@ export interface DashboardInfo {
 }
 
 export interface PluginSettings {
+	/** Optional personal name shown by the timer greeting in this vault. */
+	greetingName?: string;
 	rootFolder: string;
 	/** 0 = Sunday, 1 = Monday */
 	weekStart: 0 | 1;

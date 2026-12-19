@@ -7,6 +7,7 @@ import {
 	Platform,
 	Plugin,
 	TFile,
+	TFolder,
 	normalizePath,
 } from "obsidian";
 import {
@@ -29,6 +30,11 @@ import { StudySettingTab } from "./settings";
 import { dayKey, formatClock, goalForDay, isGoalMinutes, normalizeBreakdownMode, parseStamp, type BreakdownMode } from "./stats";
 import {
 	EditInput,
+	greetingName,
+	studyLogTitle,
+	studyLogPathName,
+	studyLogSessionAlias,
+	rebrandStudyLogNote,
 	blockText,
 	convertToCustom,
 	customLayout,
@@ -46,6 +52,7 @@ export default class StudyDashboardPlugin extends Plugin {
 	private indexedOnce = false;
 	private settingsWrite = Promise.resolve();
 	private taskWrite = Promise.resolve();
+	private rebrandWrite: Promise<void> | null = null;
 	private filters: Record<string, DashboardFilter> = {};
 
 	async onload(): Promise<void> {
@@ -59,9 +66,11 @@ export default class StudyDashboardPlugin extends Plugin {
 		this.addSettingTab(new StudySettingTab(this.app, this));
 
 		// Option A: one block that draws the whole dashboard (updates with the plugin).
-		this.registerMarkdownCodeBlockProcessor("study-dashboard", (src, el, ctx) =>
-			this.mount(src, el, ctx, ALL_SECTIONS, true)
-		);
+		for (const block of ["study-log", "study-dashboard"]) {
+			this.registerMarkdownCodeBlockProcessor(block, (src, el, ctx) =>
+				this.mount(src, el, ctx, ALL_SECTIONS, true)
+			);
+		}
 		// Option B: separate blocks for people who want their own layout.
 		for (const sec of ALL_SECTIONS) {
 			this.registerMarkdownCodeBlockProcessor(`study-${sec}`, (src, el, ctx) =>
@@ -86,13 +95,18 @@ export default class StudyDashboardPlugin extends Plugin {
 		});
 		this.addCommand({
 			id: "convert-to-custom",
-			name: "Convert dashboard to custom blocks",
+			name: "Convert study log to custom blocks",
 			callback: () => void this.convertActiveNote(),
 		});
 		this.addCommand({
 			id: "update-custom",
-			name: "Update custom dashboard (add missing blocks)",
+			name: "Update custom study log (add missing blocks)",
 			callback: () => void this.updateActiveNote(),
+		});
+
+		this.addCommand({
+			id: "rename-legacy-study-log-files", name: "Rename legacy Study Log files",
+			callback: () => void this.renameLegacyStorage(true),
 		});
 
 		this.app.workspace.onLayoutReady(() => {
@@ -109,6 +123,7 @@ export default class StudyDashboardPlugin extends Plugin {
 			);
 			this.registerEvent(this.app.vault.on("delete", (f) => this.store.drop(f.path)));
 			this.registerEvent(this.app.vault.on("rename", (f, old) => this.store.moved(f, old)));
+			void this.renameLegacyStorage(false);
 		});
 
 		if (Platform.isDesktop) {
@@ -124,13 +139,94 @@ export default class StudyDashboardPlugin extends Plugin {
 		this.listeners.clear();
 	}
 
+	private renameLegacyStorage(interactive: boolean): Promise<void> {
+		if (this.rebrandWrite) return this.rebrandWrite;
+		this.rebrandWrite = this.migrateLegacyStorage(interactive)
+			.catch((error) => {
+				console.error("Study Log rename", error);
+				new Notice("Study Log could not finish renaming legacy files. Your existing files still work.");
+			})
+			.finally(() => { this.rebrandWrite = null; });
+		return this.rebrandWrite;
+	}
+
+	private async migrateLegacyStorage(interactive: boolean): Promise<void> {
+		const { vault, fileManager, workspace, metadataCache } = this.app;
+		const ids = Object.keys(this.settings.dashboards);
+		const root = normalizePath(this.settings.rootFolder);
+		const last = root.slice(root.lastIndexOf("/") + 1);
+		const renamedRoot = root.slice(0, root.length - last.length) + studyLogPathName(last);
+		let changed = 0;
+		let conflicts = 0;
+		const rename = async (from: string, to: string, kind: typeof TFile | typeof TFolder) => {
+			if (from === to) return false;
+			const item = vault.getAbstractFileByPath(from);
+			if (!(item instanceof kind)) return false;
+			if (vault.getAbstractFileByPath(to)) { conflicts++; return false; }
+			await fileManager.renameFile(item, to);
+			changed++;
+			return true;
+		};
+		if (await rename(root, renamedRoot, TFolder)) {
+			this.settings.rootFolder = renamedRoot;
+			await this.saveSettings();
+		}
+		const sessionRoot = this.store.rootPrefix();
+		for (const id of ids) {
+			const alias = studyLogSessionAlias(id, ids);
+			if (alias === id) continue;
+			await rename(sessionRoot + id, sessionRoot + alias, TFolder);
+		}
+		const candidates = vault.getMarkdownFiles();
+		const active = interactive ? workspace.getActiveFile() : null;
+		for (const f of candidates) {
+			if (f.path.startsWith(sessionRoot)) {
+				const meta = metadataCache.getFileCache(f)?.frontmatter;
+				if (typeof meta?.dashboard !== "string" || !parseStamp(meta.start) || !ids.includes(meta.dashboard)) continue;
+				const old = meta.dashboard;
+				const alias = studyLogSessionAlias(old, ids);
+				if (alias === old) continue;
+				let updated = false;
+				await fileManager.processFrontMatter(f, (fm) => {
+					if (fm.dashboard === old && parseStamp(fm.start)) {
+						fm.dashboard = alias;
+						updated = true;
+					}
+				});
+				if (updated) changed++;
+				continue;
+			}
+			const newTitle = studyLogTitle(f.basename);
+			if (newTitle === f.basename && f !== active) continue;
+			const before = await vault.read(f);
+			const after = rebrandStudyLogNote(before, ids);
+			const isLog = after !== before || /^(?:`{3}study-log[ \t]*\r?$)/m.test(before);
+			if (!isLog) continue;
+			if (after !== before) {
+				await vault.process(f, (latest) => rebrandStudyLogNote(latest, ids));
+				changed++;
+			}
+			if (newTitle !== f.basename) {
+				await rename(f.path, f.path.slice(0, f.path.lastIndexOf("/") + 1) + newTitle + ".md", TFile);
+			}
+		}
+		this.store.reindexAll();
+		if (interactive) new Notice(`Study Log: ${changed} migration change${changed === 1 ? "" : "s"}${conflicts ? `; ${conflicts} name conflict${conflicts === 1 ? "" : "s"} left untouched` : ""}.`);
+	}
+
 	// ---------- settings ----------
 
 	async loadSettings(): Promise<void> {
 		const saved = (await this.loadData()) as Partial<PluginSettings> | null;
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
 		this.settings.dashboards = { ...(saved?.dashboards ?? {}) };
+		let renamed = false;
 		for (const d of Object.values(this.settings.dashboards)) {
+			const name = studyLogTitle(d.name ?? d.id);
+			if (d.name !== name) {
+				d.name = name;
+				renamed = true;
+			}
 			d.subjects = d.subjects ?? [];
 			if (d.tasks !== undefined) d.tasks = normalizeTasks(d.tasks);
 			d.activities = Array.isArray(d.activities) ? d.activities.filter((a) => typeof a === "string" && a.trim().length > 0) : [];
@@ -151,6 +247,8 @@ export default class StudyDashboardPlugin extends Plugin {
 				}
 			}
 			this.settings.dataVersion = CURRENT_DATA_VERSION;
+			await this.saveSettings();
+		} else if (renamed) {
 			await this.saveSettings();
 		}
 	}
@@ -289,10 +387,24 @@ export default class StudyDashboardPlugin extends Plugin {
 	}
 
 	/** Returns the dashboard, registering it on first sight (e.g. a note copied from another vault). */
+	async setGreetingName(input: string): Promise<void> {
+		const previous = this.settings.greetingName;
+		const next = greetingName(input);
+		if (next === greetingName(previous)) return;
+		this.settings.greetingName = next;
+		try {
+			await this.saveSettings();
+		} catch (err) {
+			if (this.settings.greetingName === next) this.settings.greetingName = previous;
+			throw err;
+		}
+		this.refresh();
+	}
+
 	getDashboard(id: string): DashboardInfo {
 		let d = this.settings.dashboards[id];
 		if (!d) {
-			d = { id, name: id, subjects: [], lastSubject: "" };
+			d = { id, name: studyLogTitle(id), subjects: [], lastSubject: "" };
 			this.settings.dashboards[id] = d;
 			void this.saveSettings();
 		}
@@ -521,7 +633,7 @@ export default class StudyDashboardPlugin extends Plugin {
 	private pickDashboard(run: (d: DashboardInfo) => void): void {
 		const list = Object.values(this.settings.dashboards);
 		if (list.length === 0) {
-			new Notice("No study dashboards yet. Run “Create study log” first.");
+			new Notice("No study logs yet. Run “Create study log” first.");
 		} else if (list.length === 1) {
 			run(list[0]);
 		} else {
@@ -533,23 +645,24 @@ export default class StudyDashboardPlugin extends Plugin {
 
 	private createDashboardFlow(): void {
 		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-		const suggested = view?.file ? view.file.basename : "Study Log";
-		new PromptModal(this.app, "Create study log", "Dashboard name", suggested, "Create", (name) => {
+		const suggested = view?.file ? studyLogTitle(view.file.basename) : "Study Log";
+		new PromptModal(this.app, "Create study log", "Study log name", suggested, "Create", (name) => {
 			void this.createDashboard(name);
 		}).open();
 	}
 
 	private async createDashboard(name: string): Promise<void> {
 		try {
+			name = studyLogTitle(name);
 			let id = slugify(name);
 			let n = 2;
 			const base = id;
-			while (this.settings.dashboards[id]) id = `${base}-${n++}`;
+			while (this.settings.dashboards[id] || Object.keys(this.settings.dashboards).some(old => studyLogSessionAlias(old, Object.keys(this.settings.dashboards)) === id)) id = `${base}-${n++}`;
 			this.settings.dashboards[id] = { id, name, subjects: [], lastSubject: "" };
 			await this.saveSettings();
 			await this.store.ensureFolder(this.store.folderFor(id));
 
-			const block = blockText("study-dashboard", id) + "\n";
+			const block = blockText("study-log", id) + "\n";
 			const view = this.app.workspace.getActiveViewOfType(MarkdownView);
 			if (view?.file) {
 				if (view.getMode() === "source") view.editor.replaceSelection(block);
@@ -578,7 +691,7 @@ export default class StudyDashboardPlugin extends Plugin {
 	private activeNote(): TFile | null {
 		const f = this.app.workspace.getActiveFile();
 		if (!f || f.extension !== "md") {
-			new Notice("Open the dashboard note first.");
+			new Notice("Open the study log note first.");
 			return null;
 		}
 		return f;
@@ -596,7 +709,7 @@ export default class StudyDashboardPlugin extends Plugin {
 		new Notice(
 			count
 				? "Converted to custom blocks. You can now rearrange them."
-				: "No study-dashboard block found in this note."
+				: "No Study Log block found in this note."
 		);
 	}
 

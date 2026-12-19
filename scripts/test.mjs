@@ -44,6 +44,29 @@ const HOUR = 3600000;
 
 const chart = await load("chart");
 
+test("Study Log storage aliases preserve legacy references without colliding", () => {
+	assert.equal(logic.studyLogSessionAlias("study-dashboard", ["study-dashboard"]), "study-log");
+	assert.equal(logic.resolveStudyLogSessionId("study-log", ["study-dashboard"]), "study-dashboard");
+	assert.equal(logic.studyLogSessionAlias("study-dashboard", ["study-dashboard", "study-log"]), "study-dashboard");
+	assert.equal(logic.resolveStudyLogSessionId("study-log", ["study-dashboard", "study-log"]), "study-log");
+	assert.equal(logic.studyLogPathName("Study Dashboard"), "Study Log");
+	const original = "Heading\r\n```study-dashboard\r\nid: study-dashboard\r\n```\r\nTail";
+	const changed = original.replace("```study-dashboard", "```study-log");
+	assert.equal(logic.rebrandStudyLogNote(original, ["study-dashboard"]), changed);
+	assert.equal(logic.rebrandStudyLogNote(original, ["other"]), original);
+	assert.equal(logic.convertToCustom(changed.replaceAll("\r\n","\n")).count, 1);
+});
+
+test("Study Log updates only the old default title and cleans personal greetings", () => {
+	assert.equal(logic.studyLogTitle("Study Dashboard"), "Study Log");
+	assert.equal(logic.studyLogTitle("study-dashboard"), "Study Log");
+	assert.equal(logic.studyLogTitle("My Study Dashboard"), "My Study Dashboard");
+	assert.equal(logic.studyLogTitle("CFA revision"), "CFA revision");
+	assert.equal(logic.greetingName("  Tanish "), "Tanish");
+	assert.equal(logic.greetingName(undefined), "");
+	assert.equal(logic.greetingName("  "), "");
+});
+
 test("study breakdown loads each persisted grouping and safely defaults", () => {
 	for (const mode of ["subject", "activity", "both"]) assert.equal(stats.normalizeBreakdownMode(mode), mode);
 	assert.equal(stats.normalizeBreakdownMode(undefined), "subject");

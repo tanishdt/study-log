@@ -6,7 +6,7 @@
 - **Works everywhere Obsidian does:** desktop, tablet and phone, light and dark themes.
 - **As many dashboards as you like.** One per exam, course or project (CFA, CA Finals, Languages...). Each keeps its own sessions, subjects, tasks and goal.
 - **Your data stays yours.** Every session is a plain Markdown note in your vault. The plugin makes no network requests.
-- **Updates improve all-in-one dashboards automatically.** If you use separate blocks, run **Update custom dashboard (add missing blocks)** to add new cards. Updates do not rewrite your session notes.
+- **Updates improve all-in-one dashboards automatically.** If you use separate blocks, run **Update custom study log (add missing blocks)** to add new cards. Updates do not rewrite your session notes.
 
 Jump to [Installation](#installation) (BRAT is the recommended way) or read on for a tour.
 
@@ -16,15 +16,21 @@ For a concrete setup, see [how to track study hours by subject](https://tools.ta
 
 ## Latest release
 
-**Study Dashboard is now Study Log.** Existing users can update in BRAT using the same repository. The plugin ID, installation folder, Markdown block names, and saved study data are unchanged.
+**Study Dashboard is now Study Log.** Existing users should point their BRAT entry to `tanishdt/study-log`, the renamed repository. Keep the same plugin ID and installation folder; do not uninstall or delete `data.json`. Old Markdown blocks continue to render.
 
-[1.10.5](https://github.com/tanishdt/study-dashboard/releases/tag/1.10.5)
+[1.10.6](https://github.com/tanishdt/study-log/releases/tag/1.10.6)
+
+The old default Study Dashboard title now displays as **Study Log** inside Obsidian. Custom log titles are kept. Click the pencil next to the timer greeting to set or edit your name; the name is stored locally in this vault.
 
 Each dashboard remembers its **Group by** selection (Subject, Activity, or Subject + activity) across refreshes and restarts.
 
 **Subject + activity** shows only named activities under each subject. Untagged time still counts toward the subject total.
 
 **Study tasks** adds a small to-do list directly below the timer. Add tasks with Enter, tick them off, or open **Details** to assign a subject, due date, or notes. Each dashboard has its own list.
+
+### Rename legacy vault data
+
+Old default Study Dashboard filenames and session folders are migrated to Study Log without overwriting an existing file or folder. New full dashboard blocks use `study-log`; the legacy fence stays readable. Run **Study Log: Rename legacy Study Log files** to retry or migrate the active log note’s exact old block. Existing study sessions, task data, and custom titles are preserved. The Obsidian plugin ID and the `.obsidian/plugins/study-dashboard` installation folder intentionally remain unchanged for compatibility.
 
 ## A tour of the dashboard
 
@@ -47,7 +53,7 @@ The top card is where you log time.
 - Check tasks off and switch between **Open**, **Done**, and **All**. On **Done**, uncheck a task to reopen it. Open tasks with due dates sort first, earliest first.
 - Select a task’s title to edit it. The trash action asks before deleting it.
 - Tasks and their notes are saved per dashboard in the plugin’s `data.json`, not as individual Markdown notes. Completing a task never logs time. Include this file when backing up or moving your task list.
-- Existing all-in-one dashboards get the card automatically. For separate blocks, run **Update custom dashboard (add missing blocks)** or add a `study-tasks` block with the matching dashboard ID.
+- Existing all-in-one dashboards get the card automatically. For separate blocks, run **Update custom study log (add missing blocks)** or add a `study-tasks` block with the matching dashboard ID.
 
 ### See your trend and what you spent time on
 
@@ -145,7 +151,7 @@ Active filters appear as blue chips at the top of the Sessions card. Click a chi
 
 ### Width on big screens
 
-On a wide monitor the dashboard uses **75%** of the window and sits in the middle, so it is not stretched edge to edge. The **Width** box at the top left sets it per dashboard: type a percentage (50 to 100) and press Enter, or use the **−** and **+** buttons to move in steps of 5. Nothing changes while you type, so it never jumps around. The default for new dashboards is in the settings. On phones and narrow panes the full width is used and the box is hidden. This applies to the all-in-one `study-dashboard` block.
+On a wide monitor the dashboard uses **75%** of the window and sits in the middle, so it is not stretched edge to edge. The **Width** box at the top left sets it per dashboard: type a percentage (50 to 100) and press Enter, or use the **−** and **+** buttons to move in steps of 5. Nothing changes while you type, so it never jumps around. The default for new dashboards is in the settings. On phones and narrow panes the full width is used and the box is hidden. This applies to the all-in-one `study-log` block.
 
 ### Customize layout
 
@@ -202,8 +208,8 @@ Open the command palette (Ctrl/Cmd + P) and search for the command name.
 | --- | --- |
 | **Create study log** | Asks for a name and inserts a dashboard into the current note (or creates a note if none is open). |
 | **Start or stop study session** | Starts or stops a session without opening the dashboard. If you have several dashboards, you pick one. Starting this way reuses the last subject. Great for a hotkey or the mobile toolbar. |
-| **Convert dashboard to custom blocks** | Replaces the all-in-one dashboard in the current note with separate blocks you can rearrange. See below. |
-| **Update custom dashboard (add missing blocks)** | After an update adds a new block type, adds the missing ones at the end of your custom layout. |
+| **Convert study log to custom blocks** | Replaces the all-in-one dashboard in the current note with separate blocks you can rearrange. See below. |
+| **Update custom study log (add missing blocks)** | After an update adds a new block type, adds the missing ones at the end of your custom layout. |
 
 ---
 
@@ -212,14 +218,14 @@ Open the command palette (Ctrl/Cmd + P) and search for the command name.
 By default your note contains **one** block:
 
 ````
-```study-dashboard
+```study-log
 id: cfa
 ```
 ````
 
 The plugin draws the whole dashboard from it. That is why **every plugin update improves your existing dashboards automatically**: new charts and tweaks just appear.
 
-If you want full control of the layout, run **Convert dashboard to custom blocks**. The single block is replaced with separate ones, each under its own heading, which you can reorder, delete, or surround with your own text and other notes:
+If you want full control of the layout, run **Convert study log to custom blocks**. The single block is replaced with separate ones, each under its own heading, which you can reorder, delete, or surround with your own text and other notes:
 
 | Block | Shows |
 | --- | --- |
@@ -242,7 +248,7 @@ id: cfa
 
 You can also put the same block in several notes, for example just the timer on your daily note. All blocks of one dashboard stay in sync, including the click-to-filter behaviour.
 
-**Trade-off:** a custom layout is yours, so new block types introduced by future updates are not added automatically. Run **Update custom dashboard (add missing blocks)** whenever you want them, and delete any you do not need.
+**Trade-off:** a custom layout is yours, so new block types introduced by future updates are not added automatically. Run **Update custom study log (add missing blocks)** whenever you want them, and delete any you do not need.
 
 ---
 
@@ -408,7 +414,7 @@ The plugin works on Obsidian 1.4.0 or newer, on desktop and mobile.
 3. Paste this repository address and press **Add Plugin**:
 
    ```
-   https://github.com/tanishdt/study-dashboard
+   https://github.com/tanishdt/study-log
    ```
 
 4. Go to **Settings → Community plugins** and switch **Study Log** on.

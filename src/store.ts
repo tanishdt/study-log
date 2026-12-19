@@ -7,6 +7,8 @@ import {
 	EditInput,
 	minutesBetween,
 	nextSessionNumber,
+	studyLogSessionAlias,
+	resolveStudyLogSessionId,
 	planEdit,
 } from "./logic";
 
@@ -31,7 +33,10 @@ export class SessionStore {
 	}
 
 	folderFor(dashId: string): string {
-		return normalizePath(`${this.getSettings().rootFolder}/${dashId}`);
+		const settings = this.getSettings();
+		const old = normalizePath(`${settings.rootFolder}/${dashId}`);
+		const alias = normalizePath(`${settings.rootFolder}/${studyLogSessionAlias(dashId, Object.keys(settings.dashboards))}`);
+		return this.app.vault.getAbstractFileByPath(old) ? old : alias;
 	}
 
 	private inRoot(path: string): boolean {
@@ -108,7 +113,7 @@ export class SessionStore {
 		if (!start) return null;
 		return {
 			path: f.path,
-			dashboardId: fm.dashboard,
+			dashboardId: resolveStudyLogSessionId(fm.dashboard, Object.keys(this.getSettings().dashboards)),
 			session: Number(fm.session) || 0,
 			start,
 			end: parseStamp(fm.end),
@@ -159,7 +164,9 @@ export class SessionStore {
 			note,
 			edited: false,
 		};
-		await this.app.vault.create(path, buildContent(data));
+		await this.app.vault.create(path, buildContent({
+			...data, dashboardId: studyLogSessionAlias(dashId, Object.keys(this.getSettings().dashboards)),
+		}));
 		const session: Session = { ...data, path };
 		this.sessions.set(path, session);
 		this.notify();

@@ -114,8 +114,16 @@
 	min-width: 0;
 }
 .sd-greet {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	overflow-wrap: anywhere;
 	color: var(--text-muted);
 	font-size: var(--font-ui-small);
+}
+.sd-greet .sd-greet-edit {
+	flex-shrink: 0;
+	margin: 0;
 }
 .sd-title {
 	font-size: var(--font-ui-larger, 1.3em);

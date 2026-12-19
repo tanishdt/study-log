@@ -32,7 +32,7 @@ import {
 	totalsByDay,
 	weekToDate,
 } from "./stats";
-import { moveSection, moveTo, setSpan, toggleHidden } from "./logic";
+import { greetingName, studyLogTitle, moveSection, moveTo, setSpan, toggleHidden } from "./logic";
 import { ConfirmModal, DataModal, EditSessionModal, HeatmapModal, PromptModal, StudyGoalModal, StudyTaskModal, SubjectsModal } from "./modals";
 
 type Range = "today" | "yesterday" | "week" | "month" | "all";
@@ -506,8 +506,20 @@ export class DashboardBlock extends MarkdownRenderChild {
 			ringBtn.addEventListener("click", () => new StudyGoalModal(this.plugin, this.dashId).open());
 		}
 		const text = main.createDiv("sd-hero-text");
-		text.createDiv({ cls: "sd-greet", text: greeting(now) });
-		text.createDiv({ cls: "sd-title", text: dash.name });
+		const name = greetingName(settings.greetingName);
+		const hello = text.createDiv({ cls: "sd-greet" });
+		hello.createSpan({ text: `${greeting(now)}, ${name || "Enter your name"}` });
+		const pencil = hello.createEl("button", {
+			cls: "sd-icon-btn sd-greet-edit",
+			attr: { type: "button", "aria-label": "Edit greeting name", title: "Edit greeting name" },
+		});
+		setIcon(pencil, "pencil");
+		pencil.addEventListener("click", () => new PromptModal(
+			this.plugin.app, "Edit greeting name", "Your name", name, "Save", (value) => {
+				void this.plugin.setGreetingName(value).catch(() => new Notice("Could not save your greeting name."));
+			}
+		).open());
+		text.createDiv({ cls: "sd-title", text: studyLogTitle(dash.name) });
 		let summary: string;
 		if (running) summary = `Studying ${running.subject || "now"} since ${fmtTime(running.start)}`;
 		else if (goalMs > 0 && todayMs >= goalMs) summary = `Daily goal reached · ${formatDuration(todayMs)} today`;
