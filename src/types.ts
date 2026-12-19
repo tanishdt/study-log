@@ -1,3 +1,4 @@
+import type { BreakdownMode } from "./stats";
 import type { ChartLines } from "./chart";
 import type { HeatBand } from "./heatmap";
 
@@ -56,6 +57,8 @@ export interface DashboardInfo {
 	chartHeightPx?: number;
 	/** Whether goal and average overlays are shown on this dashboard. */
 	chartLines?: Partial<ChartLines>;
+	/** The last Group by selection for this dashboard. */
+	breakdownMode?: BreakdownMode;
 	/** How much of the window the dashboard uses on wide screens (50 to 100). */
 	widthPct?: number;
 	/** Custom arrangement of the all-in-one dashboard. Missing = default layout. */

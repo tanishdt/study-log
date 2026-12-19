@@ -18,7 +18,9 @@ For a concrete setup, see [how to track study hours by subject](https://tools.ta
 
 **Study Dashboard is now Study Log.** Existing users can update in BRAT using the same repository. The plugin ID, installation folder, Markdown block names, and saved study data are unchanged.
 
-[1.10.4](https://github.com/tanishdt/study-dashboard/releases/tag/1.10.4)
+[1.10.5](https://github.com/tanishdt/study-dashboard/releases/tag/1.10.5)
+
+Each dashboard remembers its **Group by** selection (Subject, Activity, or Subject + activity) across refreshes and restarts.
 
 **Subject + activity** shows only named activities under each subject. Untagged time still counts toward the subject total.
 

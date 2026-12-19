@@ -1,7 +1,7 @@
 {
 	"id": "study-dashboard",
 	"name": "Study Log",
-	"version": "1.10.4",
+	"version": "1.10.5",
 	"minAppVersion": "1.4.0",
 	"description": "Time-logging study dashboards with a start/stop timer, subjects, activities, streaks, graphs, editable sessions and study tasks.",
 	"author": "Tanish Vijay",

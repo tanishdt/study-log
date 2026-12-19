@@ -26,7 +26,7 @@ import { SessionStore } from "./store";
 import { DashboardBlock } from "./ui";
 import { DashboardPicker, EditSessionModal, PromptModal } from "./modals";
 import { StudySettingTab } from "./settings";
-import { dayKey, formatClock, goalForDay, isGoalMinutes, parseStamp } from "./stats";
+import { dayKey, formatClock, goalForDay, isGoalMinutes, normalizeBreakdownMode, parseStamp, type BreakdownMode } from "./stats";
 import {
 	EditInput,
 	blockText,
@@ -385,6 +385,22 @@ export default class StudyDashboardPlugin extends Plugin {
 	widthPct(dashId: string): number {
 		const v = this.settings.dashboards[dashId]?.widthPct ?? this.settings.dashboardWidthPct;
 		return Math.min(100, Math.max(50, Math.round(v)));
+	}
+
+	async setBreakdownMode(dashId: string, mode: BreakdownMode): Promise<void> {
+		const dash = this.getDashboard(dashId);
+		const previous = dash.breakdownMode;
+		const next = normalizeBreakdownMode(mode);
+		if (normalizeBreakdownMode(previous) === next) return;
+		dash.breakdownMode = next;
+		try {
+			await this.saveSettings();
+		} catch (err) {
+			if (dash.breakdownMode === next) dash.breakdownMode = previous;
+			throw err;
+		} finally {
+			this.refresh();
+		}
 	}
 
 	graphLines(dashId: string): ChartLines {

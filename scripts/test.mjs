@@ -44,6 +44,12 @@ const HOUR = 3600000;
 
 const chart = await load("chart");
 
+test("study breakdown loads each persisted grouping and safely defaults", () => {
+	for (const mode of ["subject", "activity", "both"]) assert.equal(stats.normalizeBreakdownMode(mode), mode);
+	assert.equal(stats.normalizeBreakdownMode(undefined), "subject");
+	assert.equal(stats.normalizeBreakdownMode("unknown"), "subject");
+});
+
 test("graph lines default on and saved choices are independent", () => {
 	assert.deepEqual(chart.chartLines(), { goal: true, average: true });
 	assert.deepEqual(chart.chartLines({ goal: false }), { goal: false, average: true });

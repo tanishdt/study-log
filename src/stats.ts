@@ -126,6 +126,9 @@ export function subjectBreakdown(
 }
 
 export type BreakdownMode = "subject" | "activity" | "both";
+export function normalizeBreakdownMode(value: unknown): BreakdownMode {
+	return value === "activity" || value === "both" ? value : "subject";
+}
 type BreakdownSession = S & Pick<Session, "activity">;
 export const breakdownSubject = (s: S): string => s.subject.trim() || NO_SUBJECT;
 export const breakdownActivity = (s: BreakdownSession): string => s.activity?.trim() || NO_ACTIVITY;

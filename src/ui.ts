@@ -26,7 +26,7 @@ import {
 	breakdownActivity,
 	breakdownSubject,
 	studyBreakdown,
-	type BreakdownMode,
+	normalizeBreakdownMode,
 	type BreakdownRow,
 	subjectColor,
 	totalsByDay,
@@ -80,7 +80,6 @@ function dateFromKey(key: string): Date {
 
 export class DashboardBlock extends MarkdownRenderChild {
 	private range: Range = "today";
-	private breakdownMode: BreakdownMode = "subject";
 	private breakdownFilters = { subject: null as string | null, activity: null as string | null };
 	private graphDays: GraphDays = 14;
 	private heatmapFocus: string | null = null;
@@ -361,6 +360,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 		const root = this.containerEl;
 		const before = this.editing ? this.sectionRects() : null;
 		const active = root.ownerDocument.activeElement as HTMLInputElement | null;
+		const breakdownFocus = active && root.contains(active) ? active.dataset.breakdown : undefined;
 		const graphLineFocus = active && root.contains(active) ? active.dataset.chartLine : undefined;
 		const chartFocus = active && root.contains(active) && active.classList.contains("sd-chart-height-input");
 		const taskFocus = active && root.contains(active) ? active.dataset.taskFocus : undefined;
@@ -421,6 +421,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 					break;
 			}
 		}
+		if (breakdownFocus) Array.from(root.querySelectorAll<HTMLElement>("[data-breakdown]")).find(el => el.dataset.breakdown === breakdownFocus)?.focus({ preventScroll: true });
 		if (graphLineFocus) root.querySelector<HTMLButtonElement>(`[data-chart-line="${graphLineFocus}"]`)?.focus({ preventScroll: true });
 		if (chartFocus) root.querySelector<HTMLInputElement>(".sd-chart-height-input")?.focus({ preventScroll: true });
 		if (taskFocus) {
@@ -1011,6 +1012,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 		setIcon(manage, "settings");
 		manage.addEventListener("click", () => new SubjectsModal(this.plugin.app, this.plugin, this.dashId).open());
 
+		const mode = normalizeBreakdownMode(this.plugin.getDashboard(this.dashId).breakdownMode);
 		const controls = card.createDiv("sd-breakdown-controls");
 		const renderControl = (label: string, values: [string, string][], value: string, onSelect: (next: string) => void) => {
 			const group = controls.createEl("label", { cls: "sd-breakdown-control" });
@@ -1025,7 +1027,10 @@ export class DashboardBlock extends MarkdownRenderChild {
 			});
 		};
 		renderControl("Group by", [["subject", "Subject"], ["activity", "Activity"], ["both", "Subject + activity"]],
-			this.breakdownMode, (value) => { this.breakdownMode = value as BreakdownMode; });
+			mode, (value) => {
+				void this.plugin.setBreakdownMode(this.dashId, normalizeBreakdownMode(value))
+					.catch(() => new Notice("Could not save the study breakdown grouping."));
+			});
 		for (const [key, label, getName] of [
 			["subject", "Subject", breakdownSubject],
 			["activity", "Activity", breakdownActivity],
@@ -1050,7 +1055,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 		} else if (this.range === "week") from = startOfWeek(now, this.plugin.settings.weekStart);
 		else if (this.range === "month") from = new Date(now.getFullYear(), now.getMonth(), 1);
 		const dayView = this.range === "today" || this.range === "yesterday";
-		const rows = studyBreakdown(all, from, to, now, this.breakdownMode, this.breakdownFilters);
+		const rows = studyBreakdown(all, from, to, now, mode, this.breakdownFilters);
 		const total = rows.reduce((a, r) => a + r.ms, 0);
 		const summary = card.createDiv({ cls: "sd-subj-total", attr: { role: "status" } });
 		const isFiltered = this.breakdownFilters.subject !== null || this.breakdownFilters.activity !== null;
@@ -1097,7 +1102,7 @@ export class DashboardBlock extends MarkdownRenderChild {
 			});
 		};
 		for (const row of rows) {
-			renderRow(card, row, total || 1, rows[0].ms || 1, this.breakdownMode !== "activity");
+			renderRow(card, row, total || 1, rows[0].ms || 1, mode !== "activity");
 			if (!row.children.length) continue;
 			const children = card.createDiv({
 				cls: "sd-breakdown-children",
