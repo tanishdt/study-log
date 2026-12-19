@@ -1,10 +1,10 @@
 # Study Dashboard for Obsidian
 
-**A study-time tracker that lives inside your Obsidian vault.** Press play when you start studying, press stop when you finish. Study Dashboard turns those sessions into a colorful dashboard with a daily goal, streak, graphs, a breakdown by subject and activity and a full history, all inside a normal note.
+**A study-time tracker that lives inside your Obsidian vault.** Press play when you start studying, press stop when you finish. Study Dashboard turns those sessions into a colorful dashboard with a daily goal, streak, graphs, a breakdown by subject and activity, a full history, and a study to-do list, all inside a normal note.
 
 - **One plugin, nothing else to install.** No Dataview, no templates, no accounts.
 - **Works everywhere Obsidian does:** desktop, tablet and phone, light and dark themes.
-- **As many dashboards as you like.** One per exam, course or project (CFA, CA Finals, Languages...). Each keeps its own sessions, subjects and goal.
+- **As many dashboards as you like.** One per exam, course or project (CFA, CA Finals, Languages...). Each keeps its own sessions, subjects, tasks and goal.
 - **Your data stays yours.** Every session is a plain Markdown note in your vault. The plugin makes no network requests.
 - **Updates improve your dashboards automatically.** The dashboard is drawn by the plugin, and your session notes are never rewritten.
 
@@ -16,9 +16,9 @@ For a concrete setup, see [how to track study hours by subject](https://tools.ta
 
 ## Latest release
 
-[1.7.0](https://github.com/tanishdt/study-dashboard/releases/tag/1.7.0)
+[1.10.0](https://github.com/tanishdt/study-dashboard/releases/tag/1.10.0)
 
-Use the gear on **Activity** to customize the heatmap’s colors and goal percentages. Each past date keeps its recorded goal when you change today’s. **This week** and **This month** show logged days and the average study time per logged day. See [the heatmap walkthrough](#spot-your-consistency).
+**Study tasks** adds a small to-do list directly below the timer. Add tasks with Enter, tick them off, or open **Details** to assign a subject, due date, or notes. Each dashboard has its own list.
 
 ## A tour of the dashboard
 
@@ -34,6 +34,14 @@ The top card is where you log time.
 - Under the card, four **stat tiles** show **Today**, **This week** and **This month** (the last two compared with the same stretch of the previous period, so Wednesday is compared with last Wednesday) and your **Streak**: consecutive days that reached your minimum. The small pencil on the Streak tile changes that minimum for this dashboard.
 
 > The screenshots were taken with version 1.1. Since then the subject picker became a searchable box and the goal can be edited from the ring.
+
+### Keep a study to-do list
+
+- Type a task and press **Enter** or **Add**. Use **Details** to include an optional subject from this dashboard, a due date, or notes.
+- Check tasks off and switch between **Open**, **Done**, and **All**. On **Done**, uncheck a task to reopen it. Open tasks with due dates sort first, earliest first.
+- Select a task’s title to edit it. The trash action asks before deleting it.
+- Tasks are saved in this plugin’s local data for each dashboard, separate from your study-session notes. Completing a task never logs time. Back up the plugin’s data with your vault if you want to keep the task list.
+- Existing all-in-one dashboards get the card automatically. For separate blocks, run **Update custom dashboard (add missing blocks)** or add a `study-tasks` block with the matching dashboard ID.
 
 ### See your trend and what you spent time on
 
@@ -214,6 +222,7 @@ If you want full control of the layout, run **Convert dashboard to custom blocks
 | `study-graph` | The stacked study time graph |
 | `study-subjects` | The study breakdown by subject and activity |
 | `study-heatmap` | The activity heatmap |
+| `study-tasks` | The study to-do list |
 | `study-sessions` | The session list |
 | `study-data` | The "View all data" card |
 

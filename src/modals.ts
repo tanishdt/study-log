@@ -4,6 +4,7 @@ import type StudyDashboardPlugin from "./main";
 import type { DashboardInfo, Session } from "./types";
 import { dayKey, formatDuration, goalHoursInput, goalMinutesFromHours, sessionMs, timeKey } from "./stats";
 import { sessionsToCsv } from "./logic";
+import { TASK_NOTE_MAX, TASK_TITLE_MAX, type TaskInput } from "./tasks";
 import { NO_SUBJECT } from "./types";
 
 export class PromptModal extends Modal {
@@ -596,4 +597,62 @@ export class DataModal extends Modal {
 			new Notice(`Could not save the CSV: ${(e as Error).message}`);
 		}
 	}
+}
+
+/** Keep the dashboard compact; optional task fields live in this dialog. */
+export class StudyTaskModal extends Modal {
+	constructor(
+		app: App,
+		private initial: TaskInput,
+		private subjects: string[],
+		private isNew: boolean,
+		private onSubmit: (value: TaskInput) => Promise<boolean>,
+	) {
+		super(app);
+	}
+
+	onOpen(): void {
+		this.titleEl.setText(this.isNew ? "Add study task" : "Edit study task");
+		const fields = this.contentEl.createDiv("sd-task-fields");
+		const label = (name: string) => {
+			const row = fields.createEl("label");
+			row.createSpan({ text: name });
+			return row;
+		};
+		const title = label("Task").createEl("input", { type: "text", cls: "sd-input" });
+		title.maxLength = TASK_TITLE_MAX;
+		title.value = this.initial.title;
+		const subject = label("Subject (optional)").createEl("select", { cls: "dropdown" });
+		subject.createEl("option", { text: "No subject", attr: { value: "" } });
+		for (const s of new Set([...this.subjects, this.initial.subject].filter(Boolean))) {
+			subject.createEl("option", { text: s, attr: { value: s } });
+		}
+		subject.value = this.initial.subject;
+		const due = label("Due date (optional)").createEl("input", { type: "date", cls: "sd-input" });
+		due.value = this.initial.due;
+		const note = label("Notes (optional)").createEl("textarea", { cls: "sd-input", attr: { rows: "3" } });
+		note.value = this.initial.note;
+		note.maxLength = TASK_NOTE_MAX;
+		const actions = this.contentEl.createDiv("sd-task-modal-actions");
+		const cancel = actions.createEl("button", { text: "Cancel" });
+		cancel.addEventListener("click", () => this.close());
+		const save = actions.createEl("button", { cls: "mod-cta", text: this.isNew ? "Add task" : "Save task" });
+		const submit = async () => {
+			if (save.disabled) return;
+			if (!title.value.trim()) { title.focus(); return; }
+			save.disabled = true;
+			try {
+				if (await this.onSubmit({ title: title.value, subject: subject.value, due: due.value, note: note.value })) this.close();
+			} finally {
+				save.disabled = false;
+			}
+		};
+		title.addEventListener("keydown", (e) => {
+			if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); void submit(); }
+		});
+		save.addEventListener("click", () => void submit());
+		title.focus();
+	}
+
+	onClose(): void { this.contentEl.empty(); }
 }

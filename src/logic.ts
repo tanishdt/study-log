@@ -111,6 +111,7 @@ const CUSTOM_TITLES: Record<Section, string> = {
 	subjects: "Subjects",
 	heatmap: "Activity",
 	sessions: "Sessions",
+	tasks: "Tasks",
 	data: "Data",
 };
 
@@ -142,7 +143,7 @@ export function convertToCustom(text: string): { text: string; count: number } {
 /** For custom layouts: which standard blocks are missing for each dashboard id. */
 export function findMissing(text: string): { id: string; missing: Section[] }[] {
 	const present = new Map<string, Set<Section>>();
-	const re = /```study-(timer|stats|graph|subjects|heatmap|sessions|data)[ \t]*\n([\s\S]*?)```/g;
+	const re = /```study-(timer|stats|graph|subjects|heatmap|sessions|tasks|data)[ \t]*\n([\s\S]*?)```/g;
 	let m: RegExpExecArray | null;
 	while ((m = re.exec(text)) !== null) {
 		const id = parseId(m[2]);

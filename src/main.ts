@@ -18,7 +18,9 @@ import {
 	PluginSettings,
 	Section,
 	Session,
+	StudyTask,
 } from "./types";
+import { cleanTaskInput, normalizeTasks, type TaskInput } from "./tasks";
 import { SessionStore } from "./store";
 import { DashboardBlock } from "./ui";
 import { DashboardPicker, EditSessionModal, PromptModal } from "./modals";
@@ -41,6 +43,8 @@ export default class StudyDashboardPlugin extends Plugin {
 	private listeners = new Set<() => void>();
 	private statusEl: HTMLElement | null = null;
 	private indexedOnce = false;
+	private settingsWrite = Promise.resolve();
+	private taskWrite = Promise.resolve();
 	private filters: Record<string, DashboardFilter> = {};
 
 	async onload(): Promise<void> {
@@ -127,6 +131,7 @@ export default class StudyDashboardPlugin extends Plugin {
 		this.settings.dashboards = { ...(saved?.dashboards ?? {}) };
 		for (const d of Object.values(this.settings.dashboards)) {
 			d.subjects = d.subjects ?? [];
+			if (d.tasks !== undefined) d.tasks = normalizeTasks(d.tasks);
 			d.activities = Array.isArray(d.activities) ? d.activities.filter((a) => typeof a === "string" && a.trim().length > 0) : [];
 			d.lastSubject = d.lastSubject ?? "";
 			d.lastActivity = typeof d.lastActivity === "string" && d.activities.includes(d.lastActivity) ? d.lastActivity : "";
@@ -150,7 +155,59 @@ export default class StudyDashboardPlugin extends Plugin {
 	}
 
 	async saveSettings(): Promise<void> {
-		await this.saveData(this.settings);
+		const save = this.settingsWrite.then(() => this.saveData(this.settings));
+		this.settingsWrite = save.catch(() => {});
+		await save;
+	}
+
+	// ---------- study tasks ----------
+
+	private writeTasks(dashId: string, update: (old: StudyTask[]) => StudyTask[]): Promise<boolean> {
+		const write = this.taskWrite.then(async () => {
+			const dash = this.getDashboard(dashId);
+			const before = dash.tasks;
+			const current = before ?? [];
+			const next = update(current);
+			if (current === next) return false;
+			dash.tasks = next;
+			try {
+				await this.saveSettings();
+			} catch {
+				dash.tasks = before;
+				new Notice("Study Dashboard couldn't save the task change. Please try again.");
+				this.refresh();
+				return false;
+			}
+			this.refresh();
+			return true;
+		});
+		this.taskWrite = write.then(() => {}, () => {});
+		return write;
+	}
+
+	addStudyTask(dashId: string, data: Partial<TaskInput>): Promise<boolean> {
+		const task = cleanTaskInput(data);
+		if (!task.title) return Promise.resolve(false);
+		return this.writeTasks(dashId, (old) => [{
+			...task, id: Array.from(globalThis.crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16).padStart(8, "0")).join(""), createdAt: new Date().toISOString(), completedAt: null,
+		}, ...old]);
+	}
+
+	editStudyTask(dashId: string, id: string, data: TaskInput): Promise<boolean> {
+		const fields = cleanTaskInput(data);
+		if (!fields.title) return Promise.resolve(false);
+		return this.writeTasks(dashId, (old) => old.some((t) => t.id === id)
+			? old.map((t) => t.id === id ? { ...t, ...fields } : t) : old);
+	}
+
+	setStudyTaskDone(dashId: string, id: string, done: boolean): Promise<boolean> {
+		return this.writeTasks(dashId, (old) => old.some((t) => t.id === id && Boolean(t.completedAt) !== done)
+			? old.map((t) => t.id === id ? { ...t, completedAt: done ? new Date().toISOString() : null } : t)
+			: old);
+	}
+
+	deleteStudyTask(dashId: string, id: string): Promise<boolean> {
+		return this.writeTasks(dashId, (old) => old.some((t) => t.id === id) ? old.filter((t) => t.id !== id) : old);
 	}
 
 	// ---------- layout of the all-in-one dashboard ----------

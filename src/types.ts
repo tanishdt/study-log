@@ -24,11 +24,23 @@ export interface Layout {
 	spans: Record<Section, number>;
 }
 
+export interface StudyTask {
+	id: string;
+	title: string;
+	subject: string;
+	due: string;
+	note: string;
+	createdAt: string;
+	completedAt: string | null;
+}
+
 export interface DashboardInfo {
 	id: string;
 	name: string;
 	subjects: string[];
 	activities?: string[];
+	/** Checklist for this dashboard; tasks do not change logged study time. */
+	tasks?: StudyTask[];
 	lastSubject: string;
 	/** Activity used for the last started session on this dashboard. */
 	lastActivity?: string;
@@ -65,8 +77,8 @@ export interface DashboardFilter {
 	subject: string | null;
 }
 
-export type Section = "timer" | "stats" | "graph" | "subjects" | "heatmap" | "sessions" | "data";
-export const ALL_SECTIONS: Section[] = ["timer", "stats", "graph", "subjects", "heatmap", "sessions", "data"];
+export type Section = "timer" | "stats" | "graph" | "subjects" | "heatmap" | "sessions" | "tasks" | "data";
+export const ALL_SECTIONS: Section[] = ["timer", "stats", "graph", "subjects", "heatmap", "sessions", "tasks", "data"];
 
 export const CURRENT_DATA_VERSION = 2;
 export const NO_SUBJECT = "No subject";

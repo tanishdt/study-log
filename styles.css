@@ -1220,3 +1220,49 @@ body.is-mobile .sd-tile-edit {
 /* Subject and activity share a vertically stacked timer picker layout. */
 .sd-session-selectors { display: grid; gap: 8px; flex: 1 1 200px; min-width: 0; }
 .sd-session-selectors .sd-combo:focus-within { z-index: 1; }
+
+/* Study tasks: a small companion to the timer, not a separate dashboard. */
+.sd-task-head { flex-wrap: wrap; gap: 8px; }
+.sd-task-add {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin: 8px 0 6px;
+}
+.sd-task-add .sd-input { flex: 1 1 140px; width: auto; min-width: 0; }
+.sd-task-add > button { flex: 0 0 auto; }
+.sd-task-list { list-style: none; padding: 0 !important; margin: 4px 0 0 !important; }
+.sd-task-row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: start;
+	gap: 8px;
+	padding: 6px 0;
+	border-top: 1px solid var(--background-modifier-border);
+	margin: 0;
+}
+.sd-task-row .sd-task-check { margin: 7px 0 0; cursor: pointer; }
+.sd-task-body { min-width: 0; }
+.sd-task-body .sd-task-link {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	min-height: 28px;
+	padding: 2px 0;
+	text-align: start;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	background: transparent;
+	box-shadow: none;
+}
+.sd-task-link:hover { text-decoration: underline; }
+.sd-task-row.is-done .sd-task-link { text-decoration: line-through; color: var(--text-muted); }
+.sd-task-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--text-muted); font-size: 0.8em; overflow-wrap: anywhere; margin-bottom: 2px; }
+.sd-task-chip { background: var(--background-secondary); border-radius: 6px; padding: 1px 6px; }
+.sd-task-chip.is-overdue { color: var(--text-error); }
+.sd-task-row .sd-task-remove { width: 28px; height: 28px; padding: 4px; }
+.sd-task-fields { display: grid; gap: 10px; }
+.sd-task-fields > label { display: grid; gap: 4px; }
+.sd-task-fields :is(input, select, textarea) { width: 100%; }
+.sd-task-modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }

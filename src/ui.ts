@@ -2,8 +2,9 @@ import { bandLabel } from "./heatmap";
 import { applyDashboardWidth, watchDashboardWidth } from "./pane-width";
 import { MarkdownRenderChild, setIcon } from "obsidian";
 import type StudyDashboardPlugin from "./main";
-import type { Layout, Section, Session } from "./types";
+import type { Layout, Section, Session, StudyTask } from "./types";
 import { NO_ACTIVITY, NO_SUBJECT } from "./types";
+import { TASK_TITLE_MAX, visibleTasks, type TaskFilter } from "./tasks";
 import {
 	addDays,
 	startOfDay,
@@ -30,7 +31,7 @@ import {
 	weekToDate,
 } from "./stats";
 import { moveSection, moveTo, setSpan, toggleHidden } from "./logic";
-import { ConfirmModal, DataModal, EditSessionModal, HeatmapModal, PromptModal, StudyGoalModal, SubjectsModal } from "./modals";
+import { ConfirmModal, DataModal, EditSessionModal, HeatmapModal, PromptModal, StudyGoalModal, StudyTaskModal, SubjectsModal } from "./modals";
 
 type Range = "today" | "yesterday" | "week" | "month" | "all";
 type GraphDays = 7 | 14 | 30;
@@ -45,6 +46,7 @@ const SECTION_NAMES: Record<Section, string> = {
 	subjects: "Study breakdown",
 	heatmap: "Activity",
 	sessions: "Sessions",
+	tasks: "Tasks",
 	data: "Data",
 };
 
@@ -87,6 +89,9 @@ export class DashboardBlock extends MarkdownRenderChild {
 	private draftSubject: string;
 	private draftActivity: string | undefined;
 	private draftNote = "";
+	private draftTask = "";
+	private taskFilter: TaskFilter = "open";
+	private addingTask = false;
 	private pending = 0;
 	private animate = true; // grow-in animation on the first draw only
 	private editing = false; // layout editing mode (all-in-one dashboard only)
@@ -353,6 +358,9 @@ export class DashboardBlock extends MarkdownRenderChild {
 	private render(): void {
 		const root = this.containerEl;
 		const before = this.editing ? this.sectionRects() : null;
+		const active = root.ownerDocument.activeElement as HTMLInputElement | null;
+		const taskFocus = active && root.contains(active) ? active.dataset.taskFocus : undefined;
+		const caret = taskFocus === "title" && active ? [active.selectionStart, active.selectionEnd] : null;
 		root.empty();
 		root.addClass("sd-root");
 		root.toggleClass("sd-full", this.full);
@@ -401,9 +409,20 @@ export class DashboardBlock extends MarkdownRenderChild {
 				case "sessions":
 					this.renderSessions(el, all, now, filter);
 					break;
+				case "tasks":
+					this.renderTasks(el, now);
+					break;
 				case "data":
 					this.renderData(el, all, now);
 					break;
+			}
+		}
+		if (taskFocus) {
+			const replacement = Array.from(root.querySelectorAll<HTMLElement>("[data-task-focus]"))
+				.find((el) => el.dataset.taskFocus === taskFocus) ?? root.querySelector<HTMLElement>('[data-task-focus="title"]');
+			replacement?.focus({ preventScroll: true });
+			if (caret && replacement && caret[0] !== null && caret[1] !== null) {
+				(replacement as HTMLInputElement).setSelectionRange(caret[0], caret[1]);
 			}
 		}
 		this.animate = false;
@@ -1122,6 +1141,115 @@ export class DashboardBlock extends MarkdownRenderChild {
 	}
 
 	// ----- sessions, grouped by day, filtered by whatever you clicked -----
+
+	private renderTasks(el: HTMLElement, now: Date): void {
+		const dash = this.plugin.getDashboard(this.dashId);
+		const tasks = dash.tasks ?? [];
+		const done = tasks.filter((t) => t.completedAt).length;
+		const card = el.createDiv("sd-card sd-task-card");
+		const head = card.createDiv("sd-card-head sd-task-head");
+		const heading = head.createDiv();
+		heading.createDiv({ cls: "sd-card-title", text: "Study tasks" });
+		heading.createDiv({ cls: "sd-muted", text: `${tasks.length - done} open · ${done} done`, attr: { role: "status" } });
+		const controls = head.createDiv({ cls: "sd-seg", attr: { role: "group", "aria-label": "Show tasks" } });
+		for (const [filter, title] of [["open", "Open"], ["done", "Done"], ["all", "All"]] as const) {
+			const on = this.taskFilter === filter;
+			const button = controls.createEl("button", {
+				text: title, cls: on ? "is-active" : "", attr: { "aria-pressed": String(on), type: "button" },
+			});
+			button.dataset.taskFocus = filter;
+			button.addEventListener("click", () => {
+				this.taskFilter = filter;
+				this.render();
+			});
+		}
+		const form = card.createEl("form", { cls: "sd-task-add" });
+		const input = form.createEl("input", { type: "text", cls: "sd-input", attr: { "aria-label": "New study task", placeholder: "Add a study task…" } });
+		input.dataset.taskFocus = "title";
+		input.maxLength = TASK_TITLE_MAX;
+		input.value = this.draftTask;
+		input.addEventListener("input", () => { this.draftTask = input.value; });
+		const add = form.createEl("button", { text: "Add", cls: "mod-cta", attr: { type: "submit" } });
+		add.disabled = this.addingTask;
+		const details = form.createEl("button", { text: "Details", attr: { type: "button", title: "Add with a subject, due date or notes" } });
+		details.dataset.taskFocus = "details";
+		const finishAdd = (draft: string) => {
+			if (draft === this.draftTask) this.draftTask = "";
+			if (this.taskFilter === "done") this.taskFilter = "open";
+		};
+		details.addEventListener("click", () => {
+			const draft = this.draftTask;
+			new StudyTaskModal(this.plugin.app, { title: draft, subject: "", due: "", note: "" }, dash.subjects, true, async (data) => {
+				const added = await this.plugin.addStudyTask(this.dashId, data);
+				if (added) finishAdd(draft);
+				return added;
+			}).open();
+		});
+		form.addEventListener("submit", (event) => {
+			event.preventDefault();
+			const draft = this.draftTask;
+			if (this.addingTask || !draft.trim()) { input.focus(); return; }
+			this.addingTask = true;
+			add.disabled = true;
+			input.focus({ preventScroll: true });
+			void this.plugin.addStudyTask(this.dashId, { title: draft }).then((added) => {
+				if (added) finishAdd(draft);
+			}).finally(() => {
+				this.addingTask = false;
+				this.render();
+			});
+		});
+
+		const list = visibleTasks(tasks, this.taskFilter);
+		if (!list.length) {
+			card.createDiv({ cls: "sd-empty", text: tasks.length ? (this.taskFilter === "done" ? "No completed tasks yet." : "No open tasks.") : "No study tasks yet." });
+			return;
+		}
+		const rows = card.createEl("ul", { cls: "sd-task-list", attr: { "aria-label": "Study tasks" } });
+		for (const task of list) this.renderTask(rows, task, now, dash.subjects);
+	}
+
+	private renderTask(list: HTMLElement, task: StudyTask, now: Date, subjects: string[]): void {
+		const done = Boolean(task.completedAt);
+		const row = list.createEl("li", { cls: "sd-task-row" + (done ? " is-done" : "") });
+		const check = row.createEl("input", { type: "checkbox", cls: "sd-task-check",
+			attr: { "aria-label": `${done ? "Reopen" : "Complete"} ${task.title}` } });
+		check.checked = done;
+		check.dataset.taskFocus = "check-" + task.id;
+		check.addEventListener("change", () => {
+			const next = check.checked;
+			check.disabled = true;
+			void this.plugin.setStudyTaskDone(this.dashId, task.id, next).then((saved) => {
+				if (!saved) check.checked = done;
+			}).finally(() => { check.disabled = false; });
+		});
+		const body = row.createDiv("sd-task-body");
+		const edit = body.createEl("button", { cls: "sd-task-link", text: task.title, attr: { type: "button", title: "Edit task" } });
+		edit.dataset.taskFocus = "edit-" + task.id;
+		edit.addEventListener("click", () => new StudyTaskModal(this.plugin.app, task, subjects, false,
+			(data) => this.plugin.editStudyTask(this.dashId, task.id, data)).open());
+		if (task.subject || task.due || task.note || task.completedAt) {
+			const meta = body.createDiv("sd-task-meta");
+			if (task.subject) meta.createSpan({ cls: "sd-task-chip", text: task.subject });
+			if (task.due) {
+				const day = dayKey(now);
+				const overdue = !done && task.due < day;
+				const shortDate = task.due === day ? "today" : task.due === dayKey(addDays(now, 1)) ? "tomorrow" :
+					dateFromKey(task.due).toLocaleDateString(undefined, { day: "numeric", month: "short",
+						...(task.due.slice(0, 4) !== day.slice(0, 4) ? { year: "numeric" } : {}) });
+				meta.createSpan({ cls: "sd-task-chip" + (overdue ? " is-overdue" : ""), text: (overdue ? "Overdue · " : "Due ") + shortDate });
+			}
+			if (task.completedAt) meta.createSpan({ text: `Done ${dayLabel(new Date(task.completedAt), now).toLowerCase()}` });
+			if (task.note) meta.createSpan({ text: "Has notes" });
+		}
+		const remove = row.createEl("button", { cls: "sd-icon-btn sd-task-remove",
+			attr: { type: "button", title: "Delete task", "aria-label": `Delete ${task.title}` } });
+		setIcon(remove, "trash-2");
+		remove.dataset.taskFocus = "delete-" + task.id;
+		remove.addEventListener("click", () => new ConfirmModal(this.plugin.app, "Delete study task?",
+			`“${task.title}” will be removed from this dashboard.`, "Delete task",
+			() => void this.plugin.deleteStudyTask(this.dashId, task.id)).open());
+	}
 
 	private renderData(el: HTMLElement, all: Session[], now: Date): void {
 		const card = el.createDiv("sd-card sd-data-card");

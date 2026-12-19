@@ -24,6 +24,7 @@ async function load(name) {
 
 const stats = await load("stats");
 const logic = await load("logic");
+const tasks = await load("tasks");
 
 let passed = 0;
 const test = (name, fn) => {
@@ -231,7 +232,7 @@ test("convert to custom blocks and add missing ones later", () => {
 	const conv = logic.convertToCustom(note);
 	assert.equal(conv.count, 1);
 	assert.ok(!conv.text.includes("study-dashboard"));
-	for (const k of ["timer", "stats", "graph", "subjects", "heatmap", "sessions", "data"]) {
+	for (const k of ["timer", "stats", "graph", "subjects", "heatmap", "sessions", "tasks", "data"]) {
 		assert.ok(conv.text.includes("```study-" + k + "\nid: cfa\n```"), k);
 	}
 	assert.ok(conv.text.endsWith("after"));
@@ -320,9 +321,41 @@ test("heatmap levels follow the daily goal", () => {
 });
 
 
+test("tasks: legacy custom layout can append only the task block", () => {
+	const complete = logic.customLayout("cfa");
+	const old = complete.replace(/## Tasks\n\n```study-tasks\nid: cfa\n```\n/, "");
+	assert.deepEqual(logic.findMissing(old), [{ id: "cfa", missing: ["tasks"] }]);
+	assert.deepEqual(logic.findMissing(old + logic.customLayout("cfa", ["tasks"])), []);
+});
+
+test("tasks: trim inputs, validate calendar day and retain optional fields", () => {
+	assert.deepEqual(tasks.cleanTaskInput({ title: "  Quant  ", subject: " Maths ", note: " Chap 1 ", due: "2028-02-29" }),
+		{ title: "Quant", subject: "Maths", note: "Chap 1", due: "2028-02-29" });
+	assert.equal(tasks.cleanTaskInput({ title: "x", due: "2027-02-29" }).due, "");
+	assert.equal(tasks.cleanTaskInput({ title: "   " }).title, "");
+	assert.equal(tasks.cleanTaskInput({ title: "a".repeat(200) }).title.length, 180);
+});
+
+test("tasks: invalid records do not break old dashboards and ids are stable", () => {
+	const current = { id: "t1", title: "A", createdAt: "2026-12-19T00:00:00Z", completedAt: null };
+	assert.deepEqual(tasks.normalizeTasks(undefined), []);
+	const res = tasks.normalizeTasks([null, current, { ...current, title: "duplicate" }, { id: "t2", title: " " }]);
+	assert.deepEqual(res, [{ ...current, subject: "", note: "", due: "" }]);
+});
+
+test("tasks: task filters and due order do not mutate the saved list", () => {
+	const a = { id: "a", title: "No due", createdAt: "2026-12-19T00:00:00Z", completedAt: null, due: "" };
+	const b = { ...a, id: "b", title: "Tomorrow", due: "2026-12-20" };
+	const c = { ...a, id: "c", title: "Done", completedAt: "2026-12-19T12:00:00Z" };
+	const d = { ...a, id: "d", title: "Today", due: "2026-12-19" };
+	assert.deepEqual(tasks.visibleTasks([a, b, c, d], "open").map((t) => t.id), ["d","b","a"]);
+	assert.deepEqual(tasks.visibleTasks([a, b, c, d], "done").map((t) => t.id), ["c"]);
+	assert.deepEqual(tasks.visibleTasks([a, b, c, d], "all").map((t) => t.id), ["d","b","a","c"]);
+});
+
 test("layout: defaults, old layouts get new sections in a sensible place, unknown ones dropped", () => {
 	const d = logic.resolveLayout(undefined);
-	assert.deepEqual(d.order, ["timer", "stats", "graph", "subjects", "heatmap", "sessions", "data"]);
+	assert.deepEqual(d.order, ["timer", "stats", "graph", "subjects", "heatmap", "sessions", "tasks", "data"]);
 	assert.deepEqual(d.hidden, []);
 	assert.deepEqual(d.half, ["graph", "subjects"]);
 
@@ -332,7 +365,7 @@ test("layout: defaults, old layouts get new sections in a sensible place, unknow
 		hidden: ["bogus", "stats"],
 		half: ["graph"],
 	});
-	assert.deepEqual(old.order, ["sessions", "data", "timer", "stats", "graph", "subjects", "heatmap"]);
+	assert.deepEqual(old.order, ["sessions", "tasks", "data", "timer", "stats", "graph", "subjects", "heatmap"]);
 	assert.deepEqual(old.hidden, ["stats"]);
 	assert.deepEqual(old.half, ["graph"]); // user's own choice kept
 });
@@ -340,11 +373,11 @@ test("layout: defaults, old layouts get new sections in a sensible place, unknow
 test("layout: move up/down skips hidden sections, drag moves to the target slot", () => {
 	const base = logic.resolveLayout(undefined);
 	const l = { ...base, hidden: ["graph"] };
-	assert.deepEqual(logic.moveSection(l, "stats", 1).order, ["timer", "subjects", "graph", "stats", "heatmap", "sessions", "data"]);
+	assert.deepEqual(logic.moveSection(l, "stats", 1).order, ["timer", "subjects", "graph", "stats", "heatmap", "sessions", "tasks", "data"]);
 	assert.equal(logic.moveSection(base, "timer", -1), base); // already first
 	assert.equal(logic.moveSection(base, "data", 1), base); // already last
-	assert.deepEqual(logic.moveTo(base, "timer", "graph").order, ["stats", "graph", "timer", "subjects", "heatmap", "sessions", "data"]);
-	assert.deepEqual(logic.moveTo(base, "sessions", "stats").order, ["timer", "sessions", "stats", "graph", "subjects", "heatmap", "data"]);
+	assert.deepEqual(logic.moveTo(base, "timer", "graph").order, ["stats", "graph", "timer", "subjects", "heatmap", "sessions", "tasks", "data"]);
+	assert.deepEqual(logic.moveTo(base, "sessions", "stats").order, ["timer", "sessions", "stats", "graph", "subjects", "heatmap", "tasks", "data"]);
 });
 
 test("layout: hide and half-width toggles", () => {
